@@ -1,5 +1,9 @@
 """Start every service as its own process (isolation: the Test Engine is a separate process).
-Restarts a crashed service after 10 s. Ctrl+C stops everything."""
+Restarts a crashed service after 10 s. Ctrl+C stops everything.
+
+A dashboard that cannot bind its port is not restarted. The collector and the
+other services keep running, and the busy-port error is logged once.
+"""
 from __future__ import annotations
 
 import os
@@ -8,6 +12,8 @@ import subprocess
 import sys
 import time
 
+from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
+
 DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper"]
 
 
@@ -15,7 +21,10 @@ def run_all(only: list[str] | None = None) -> int:
     names = only or DEFAULT
     procs: dict[str, subprocess.Popen] = {}
     started: dict[str, float] = {}
+    # Dashboard names we have already reported as port-in-use. Never restart these.
+    port_busy: set[str] = set()
     env = dict(os.environ)
+    env["RUGSTAT_SUPERVISED"] = "1"
 
     def start(n):
         procs[n] = subprocess.Popen([sys.executable, "-m", "rugstat", n], env=env)
@@ -28,8 +37,18 @@ def run_all(only: list[str] | None = None) -> int:
         while True:
             time.sleep(2)
             for n, p in list(procs.items()):
-                if p.poll() is not None and time.time() - started[n] > 10:
-                    print(f"{n} exited ({p.returncode}); restarting", flush=True)
+                if n in port_busy:
+                    continue
+                code = p.poll()
+                if code is None:
+                    continue
+                if n == "dashboard" and code == DASHBOARD_PORT_IN_USE_EXIT:
+                    port = load_config().dashboard_port
+                    print(dashboard_port_busy_message(port), flush=True)
+                    port_busy.add(n)
+                    continue
+                if time.time() - started[n] > 10:
+                    print(f"{n} exited ({code}); restarting", flush=True)
                     start(n)
     except KeyboardInterrupt:
         pass

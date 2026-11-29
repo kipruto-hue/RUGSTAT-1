@@ -8,4 +8,4 @@ for f in com.rugstat.run-all com.rugstat.maintenance; do
   launchctl unload ~/Library/LaunchAgents/$f.plist 2>/dev/null || true
   launchctl load ~/Library/LaunchAgents/$f.plist
 done
-echo "Installed. Check: launchctl list | grep rugstat ; tail -f $DIR/data/logs/*.log"
+echo "Installed. Dashboard default http://127.0.0.1:8790 (RUGSTAT_DASHBOARD_PORT overrides config). Check: launchctl list | grep rugstat ; tail -f $DIR/data/logs/*.log"

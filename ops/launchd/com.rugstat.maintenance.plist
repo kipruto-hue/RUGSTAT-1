@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Nightly backup only. Does not bind the dashboard port (default 8790, RUGSTAT_DASHBOARD_PORT). -->
 <plist version="1.0"><dict>
   <key>Label</key><string>com.rugstat.maintenance</string>
   <key>WorkingDirectory</key><string>__RUGSTAT_DIR__</string>

@@ -1,10 +1,17 @@
 """Local dashboard (FastAPI + plain HTML). Writes only the control table.
 
-  python -m rugstat dashboard   ->  http://127.0.0.1:8787
+  python -m rugstat dashboard   ->  http://127.0.0.1:8790
+
+The port is dashboard.port in config/config.yaml (default 8790).
+RUGSTAT_DASHBOARD_PORT overrides it.
 """
 from __future__ import annotations
 
+import errno
 import json
+import os
+import socket
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -12,7 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from rugstat import __version__
-from rugstat.common.config import load_config
+from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
 from rugstat.common.control import SETTINGS_TYPES, Controls, coerce_setting
 from rugstat.common.time import local_iso, now_ms, tz_name
 from rugstat.paper.market import latest_price
@@ -259,6 +266,49 @@ def create_app(storage=None) -> FastAPI:
     return app
 
 
+def address_in_use(exc: BaseException) -> bool:
+    """True for Linux/macOS EADDRINUSE and Windows WinError 10048."""
+    if not isinstance(exc, OSError):
+        return False
+    if exc.errno in (errno.EADDRINUSE, 10048):
+        return True
+    if getattr(exc, "winerror", None) == 10048:
+        return True
+    msg = str(exc).lower()
+    return (
+        "address already in use" in msg
+        or "only one usage of each socket address" in msg
+        or "winerror 10048" in msg
+    )
+
+
+def ensure_dashboard_port_free(host: str, port: int) -> None:
+    """Fail fast when host:port is taken.
+
+    uvicorn logs the OSError and exits 3 for every startup failure, which run-all
+    cannot tell apart from a crash. Exit 48 is reserved for "port in use" so the
+    supervisor can stop restarting the dashboard.
+    """
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    seen: set[tuple] = set()
+    for fam, typ, proto, _, addr in infos:
+        if addr in seen:
+            continue
+        seen.add(addr)
+        sock = socket.socket(fam, typ, proto)
+        try:
+            sock.bind(addr)
+        except OSError as exc:
+            if address_in_use(exc):
+                # run-all prints the one operator message. A direct launch prints it here.
+                if os.environ.get("RUGSTAT_SUPERVISED") != "1":
+                    print(dashboard_port_busy_message(port), file=sys.stderr, flush=True)
+                raise SystemExit(DASHBOARD_PORT_IN_USE_EXIT) from exc
+            raise
+        finally:
+            sock.close()
+
+
 def main():
     import uvicorn
 
@@ -266,5 +316,7 @@ def main():
 
     setup("dashboard")
     cfg = load_config()
-    uvicorn.run(create_app(), host=cfg.get("dashboard.host", "127.0.0.1"), port=int(cfg.get("dashboard.port", 8787)),
-                log_level="warning")
+    host = cfg.get("dashboard.host", "127.0.0.1")
+    port = cfg.dashboard_port
+    ensure_dashboard_port_free(host, port)
+    uvicorn.run(create_app(), host=host, port=port, log_level="warning")

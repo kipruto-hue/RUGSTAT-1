@@ -10,6 +10,20 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
+DEFAULT_DASHBOARD_PORT = 8790
+# Exit code the dashboard uses when the listen port is already taken.
+# run-all treats this as fatal for the dashboard only (no restart loop).
+DASHBOARD_PORT_IN_USE_EXIT = 48
+
+
+def dashboard_port_busy_message(port: int) -> str:
+    return (
+        f"dashboard: port {port} is already in use (address already in use / WinError 10048). "
+        f"Set RUGSTAT_DASHBOARD_PORT to a free port. That variable overrides dashboard.port in "
+        f"config/config.yaml. Or change dashboard.port there, then restart. "
+        f"The dashboard will not be restarted. The collector and the other services keep running."
+    )
+
 
 def _load_env_file(path: Path) -> None:
     if not path.exists():
@@ -83,6 +97,14 @@ class Config:
         if os.environ.get("SOLANA_RPC_URL"):
             return "custom_rpc"
         return "helius" if os.environ.get("HELIUS_API_KEY", "").strip() else "public_rpc"
+
+    @property
+    def dashboard_port(self) -> int:
+        """Listen port. RUGSTAT_DASHBOARD_PORT wins over config/config.yaml dashboard.port."""
+        raw = os.environ.get("RUGSTAT_DASHBOARD_PORT", "").strip()
+        if raw:
+            return int(raw)
+        return int(self.get("dashboard.port", DEFAULT_DASHBOARD_PORT))
 
 
 @lru_cache(maxsize=1)

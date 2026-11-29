@@ -11,6 +11,7 @@ if ($cmd -eq "setup") {
 }
 elseif ($cmd -eq "test") { .\.venv\Scripts\python -m pytest -q }
 elseif ($cmd -eq "status") { .\.venv\Scripts\python -m rugstat status }
+# Dashboard listens on 127.0.0.1:8790 unless RUGSTAT_DASHBOARD_PORT or config dashboard.port says otherwise.
 elseif ($cmd -eq "dashboard") { .\.venv\Scripts\python -m rugstat dashboard }
 else {
     # Keep the PC awake while collecting:  powercfg /change standby-timeout-ac 0

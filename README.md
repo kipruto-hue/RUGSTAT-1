@@ -18,7 +18,7 @@ trading proves itself.
 | `exits` | rug / stop-loss / take-profit / trailing / whale-exit / momentum-fade / time exits for paper (and live) positions | exit_signals |
 | `grader` | 30m/1h/24h labels, hold-time stats, band stats, live gate status, weight re-fit proposals | score_labels, gate_status, stats |
 | `profiler` | finds wallets that bought runners early, backfills, promotes/demotes tracked wallets | wallet_profiles, tracked_wallets |
-| `dashboard` | http://127.0.0.1:8787 - evaluations, coin pages, paper P&L, wallets, stats, weights, settings, pause/resume, live page | control |
+| `dashboard` | http://127.0.0.1:8790 - evaluations, coin pages, paper P&L, wallets, stats, weights, settings, pause/resume, live page | control |
 | `gatekeeper` | (live path, pairs with the Rust trader on Postgres) turns approved alerts/exit signals into `order_requests` **only if** the live lock is open | order_requests |
 | `trader/` (Rust) | P7 live trader - hard-locked, see below | live_trades, order_results |
 
@@ -41,7 +41,7 @@ python -m pytest -q                   # tests (Postgres tests skip without a DB)
 python -m rugstat run-all             # everything; Ctrl+C stops all services
 ```
 
-Open **http://127.0.0.1:8787** for the dashboard. Shortcut script: `.\ops\windows\run.ps1 setup|run|test|status|dashboard`.
+Open **http://127.0.0.1:8790** for the dashboard. The port is `dashboard.port` in `config/config.yaml` (default 8790). `RUGSTAT_DASHBOARD_PORT` overrides it. Shortcut script: `.\ops\windows\run.ps1 setup|run|test|status|dashboard`.
 
 Other commands:
 
@@ -84,7 +84,7 @@ sudo pmset -a sleep 0 disksleep 0 autorestart 1   # never sleep, restart after p
 
 Backups: `ops/backup.sh` (pg_dump custom format, 14 days kept in `~/rugstat-backups`). Restore with
 `pg_restore -d rugstat rugstat-YYYYMMDD.dump`. Dashboard from another device: set `dashboard.host: 0.0.0.0` only on a
-trusted LAN (there is no login).
+trusted LAN (there is no login). Default port is 8790 (`RUGSTAT_DASHBOARD_PORT` overrides `dashboard.port`).
 
 ## Put it on GitHub (kipruto-hue)
 
