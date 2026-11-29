@@ -10,6 +10,15 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
+def extract_helius_key(raw: str | None) -> str:
+    """Accept a bare key or a URL that contains api-key=."""
+    text = (raw or "").strip().strip('"').strip("'")
+    if "api-key=" not in text:
+        return text
+    part = text.split("api-key=", 1)[1]
+    return part.split("&", 1)[0].split("#", 1)[0].strip()
+
 DEFAULT_DASHBOARD_PORT = 8790
 # Exit code the dashboard uses when the listen port is already taken.
 # run-all treats this as fatal for the dashboard only (no restart loop).
@@ -84,10 +93,15 @@ class Config:
         return os.environ.get("DATABASE_URL", self.get("storage.database_url", ""))
 
     @property
+    def helius_api_key(self) -> str:
+        """Bare key, or the api-key query value if the user pasted a full Helius URL."""
+        return extract_helius_key(os.environ.get("HELIUS_API_KEY", ""))
+
+    @property
     def rpc_url(self) -> str:
         if os.environ.get("SOLANA_RPC_URL"):
             return os.environ["SOLANA_RPC_URL"]
-        key = os.environ.get("HELIUS_API_KEY", "").strip()
+        key = self.helius_api_key
         if key:
             return f"https://mainnet.helius-rpc.com/?api-key={key}"
         return self.get("sources.solana_rpc.public_url", "https://api.mainnet.solana.com")
@@ -96,7 +110,14 @@ class Config:
     def rpc_provider(self) -> str:
         if os.environ.get("SOLANA_RPC_URL"):
             return "custom_rpc"
-        return "helius" if os.environ.get("HELIUS_API_KEY", "").strip() else "public_rpc"
+        return "helius" if self.helius_api_key else "public_rpc"
+
+    @property
+    def helius_rps(self) -> float:
+        raw = os.environ.get("HELIUS_RPS", "").strip()
+        if raw:
+            return float(raw)
+        return float(self.get("helius_backfill.rps", 5))
 
     @property
     def dashboard_port(self) -> int:

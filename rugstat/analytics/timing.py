@@ -219,17 +219,12 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
                  profitable_only: bool = True, min_trades_per_month: float = 30,
                  min_win_rate: float = 0.0) -> dict:
     """Timing report for closed trades of tracked wallets, plus a paper overlay."""
-    from rugstat.profiler.positions import fifo_positions
+    from rugstat.backfill.rounds import build_rounds
 
     launches = {c["mint"]: c.get("launch_utc_ms") for c in coins if c.get("mint") and c.get("launch_utc_ms")}
     profiles = profiles or {}
     paper_trades = paper_trades or []
-    closed = fifo_positions(whale_trades or [])
-    # attach exit mcap from the closing sell when the row carries it
-    sell_mcap = {}
-    for trade in whale_trades or []:
-        if trade.get("side") == "sell" and trade.get("signature"):
-            sell_mcap[(trade.get("wallet"), trade.get("mint"), trade.get("signature"))] = trade.get("mcap_at_trade_usd")
+    closed = build_rounds(whale_trades or [])
 
     rows = []
     for pos in closed:
@@ -242,9 +237,11 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
             continue
         if date_to_ms is not None and entry_ms > date_to_ms:
             continue
-        exit_mcap = sell_mcap.get((pos["wallet"], pos["mint"], pos.get("sell_signature")))
-        multiple = _multiple(pos.get("entry_mcap_usd"), exit_mcap)
-        delay = (entry_ms - int(launch)) / 1000 / 60 if launch else None
+        multiple = pos.get("multiple")
+        if pos.get("entry_age_s") is not None:
+            delay = float(pos["entry_age_s"]) / 60
+        else:
+            delay = (entry_ms - int(launch)) / 1000 / 60 if launch else None
         exit_delay = (exit_ms - int(launch)) / 1000 / 60 if launch else None
         hold_min = (pos.get("hold_s") or 0) / 60
         cost = pos.get("size_sol") or pos.get("cost_sol") or 0

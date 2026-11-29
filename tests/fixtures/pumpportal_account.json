@@ -1,0 +1,9 @@
+{
+  "signature": "sig-live-1",
+  "mint": "MINT1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "traderPublicKey": "WALLET1",
+  "txType": "buy",
+  "tokenAmount": 250,
+  "solAmount": 0.4,
+  "pool": "pump"
+}

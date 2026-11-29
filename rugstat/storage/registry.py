@@ -79,6 +79,7 @@ _t("whale_trades", [
     ("mcap_at_trade_usd", "numeric"), ("block_utc_ms", "bigint"),
     ("is_callout", "boolean"), ("callout_event_id", "uuid"), ("position_id", "text"),
     ("hold_duration_seconds", "int"), ("realized_pnl_sol", "numeric"), ("fees_sol", "numeric"), ("source", "text"),
+    ("slot", "bigint"), ("venue", "text"), ("quality", "text"), ("quality_reason", "text"), ("coin_age_s", "int"),
 ], key=["signature", "wallet", "mint"], uniques=[["signature", "wallet", "mint"]], keyed=True,
    indexes=[["wallet", "block_utc_ms"], ["mint", "block_utc_ms"]])
 
@@ -175,6 +176,7 @@ _t("tracked_wallets", [
     ("wallet", "text not null"), ("label", "text"), ("x_handle", "text"), ("pumpfun_user_id", "text"),
     ("source", "text"), ("active", "boolean"), ("added_utc_ms", "bigint"), ("note", "text"),
     ("last_signature", "text"), ("backfilled", "boolean"),
+    ("backfill_before", "text"),
 ], key=["wallet"], keyed=True)
 
 _t("discovery_candidates", [
@@ -272,6 +274,8 @@ def ddl(name: str, *, partition: str = "native") -> list[str]:
     for idx in t.indexes:
         iname = f"ix_{name}_{'_'.join(idx)}"
         stmts.append(f"CREATE INDEX IF NOT EXISTS {iname} ON {name} ({', '.join(idx)})")
+    for c, typ in t.all_columns:
+        stmts.append(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS {c} {typ}")
     return stmts
 
 

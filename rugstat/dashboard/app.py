@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from rugstat import __version__
-from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
+from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, ROOT, dashboard_port_busy_message, load_config
 from rugstat.common.control import SETTINGS_TYPES, Controls, coerce_setting
 from rugstat.common.time import local_iso, now_ms, parse_local, tz_name
 from rugstat.dashboard.data import coin_view, feed_cards, score_band, timing_for, today_pnl, trader_profile, trader_rows
@@ -233,7 +233,30 @@ def create_app(storage=None) -> FastAPI:
         tracked = sorted(st.latest_all("tracked_wallets"), key=lambda r: (not r.get("active"), r.get("label") or ""))
         trades = list(reversed(st.latest_all("whale_trades", since_utc_ms=now - 7 * 86_400_000)))[:200]
         return page(request, "wallets.html", active="wallets", tracked=tracked, profiles=profiles, trades=trades,
-                    imported=request.query_params.get("imported"), errors=request.query_params.get("errors"))
+                    imported=request.query_params.get("imported"), errors=request.query_params.get("errors"),
+                    quality=_quality(), backfill_error=request.query_params.get("backfill_error"))
+
+    def _quality() -> dict:
+        rows = st.latest_all("whale_trades")
+        flagged = sum(1 for r in rows if r.get("quality") == "flagged")
+        path = cfg.data_dir / "status" / "backfill.json"
+        last = {}
+        if path.exists():
+            try:
+                last = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                last = {}
+        return {"rows": len(rows), "flagged": flagged, "last_ms": last.get("finished_utc_ms"),
+                "credits": last.get("credits_estimate"), "reasons": last.get("reasons") or {},
+                "status": last.get("status")}
+
+    @app.post("/wallets/backfill")
+    def wallets_backfill(days: int = Form(30)):
+        if not cfg.helius_api_key:
+            return RedirectResponse("/wallets?backfill_error=Set+HELIUS_API_KEY+in+.env", status_code=303)
+        import subprocess
+        subprocess.Popen([sys.executable, "-m", "rugstat", "backfill-wallets", "--days", str(days)], cwd=str(ROOT))
+        return RedirectResponse("/wallets", status_code=303)
 
     @app.get("/stats", response_class=HTMLResponse)
     def stats(request: Request):

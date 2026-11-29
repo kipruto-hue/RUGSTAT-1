@@ -58,8 +58,15 @@
   <h2>Tracked here {% if traders %}<span class="avs">{% for t in traders %}<span class="av" title="{{ t.label }}">{{ t.label[:1] }}</span>{% endfor %}</span>{% else %}<span class="sub">none yet</span>{% endif %}</h2>
   {% if not whales %}<div class="empty">No buys or sells stored for this coin.</div>
   {% else %}
-  <table><thead><tr><th>When</th><th>Side</th><th class="right">SOL</th><th>Wallet</th></tr></thead><tbody>
-  {% for t in whales[-12:] %}<tr><td class="faint" data-ms="{{ t.block_utc_ms or t.ts_utc_ms }}"></td><td class="{{ 'lime' if t.side=='buy' else 'red' }}">{{ t.side }}</td><td class="mono right">{{ t.sol_amount }}</td><td class="mono">{{ (t.wallet or '')[:4] }}…</td></tr>{% endfor %}
+  <table><thead><tr><th>When</th><th>Side</th><th class="right">SOL</th><th>Coin age</th><th>Venue</th><th>Wallet</th></tr></thead><tbody>
+  {% for t in whales[-12:] %}<tr>
+    <td class="faint" data-ms="{{ t.block_utc_ms or t.ts_utc_ms }}"></td>
+    <td class="{{ 'lime' if t.side=='buy' else 'red' }}">{{ t.side }}</td>
+    <td class="mono right">{{ t.sol_amount }}</td>
+    <td class="mono">{% if t.coin_age_s is not none %}{{ t.coin_age_s }}s{% else %}—{% endif %}</td>
+    <td>{{ t.venue or '—' }}{% if t.quality == 'flagged' %} <span class="badge bad">flag</span>{% endif %}</td>
+    <td class="mono">{{ (t.wallet or '')[:4] }}…</td>
+  </tr>{% endfor %}
   </tbody></table>{% endif %}
 </section>
 {% endif %}

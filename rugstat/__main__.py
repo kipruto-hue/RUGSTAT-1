@@ -7,6 +7,8 @@
   python -m rugstat maintenance             # gzip finished CSV days / create Postgres partitions
   python -m rugstat status                  # row counts + service heartbeats
   python -m rugstat reset-paper             # new engine_run_id (old paper trades stay stored)
+  python -m rugstat backfill-wallets [--days 30] [--wallet ADDR]
+  python -m rugstat wallet-tracker          # PumpPortal account trades; Helius fills gaps
 
 The P7 Rust trader is separate: see trader/ and README 'Live trading (P7)'.
 """
@@ -27,6 +29,7 @@ SERVICES = {
     "profiler": "rugstat.profiler.profiler",
     "dashboard": "rugstat.dashboard.app",
     "gatekeeper": "rugstat.gatekeeper.gatekeeper",
+    "wallet-tracker": "rugstat.tracker.live",
 }
 
 
@@ -38,6 +41,8 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--print", dest="print_only", action="store_true")
     ap.add_argument("--only", default=None, help="run-all: comma list of services")
+    ap.add_argument("--days", type=int, default=30)
+    ap.add_argument("--wallet", default=None)
     a = ap.parse_args(argv)
 
     if a.command in SERVICES:
@@ -103,6 +108,11 @@ def main(argv=None) -> int:
         for f in sorted(d.glob("*.json")) if d.exists() else []:
             j = json.loads(f.read_text(encoding="utf-8"))
             print(f"  [{f.stem}] {int((now_ms() - j.get('ts', 0)) / 1000)} s ago")
+        return 0
+    if a.command == "backfill-wallets":
+        from rugstat.backfill.runner import print_report, run_backfill
+
+        print_report(run_backfill(days=a.days, wallet=a.wallet))
         return 0
     if a.command == "reset-paper":
         from rugstat.common.control import Controls

@@ -10,6 +10,7 @@ WRITERS: dict[str, set[str]] = {
     "ingest": {"callout_events", "narrative_matches", "narrative_notes", "budget_usage"},
     "profiler": {"whale_profiles", "tracked_wallets", "discovery_candidates", "whale_trades", "coin_trades",
                  "budget_usage"},
+    "backfill": {"whale_trades", "tracked_wallets", "budget_usage"},
     "scorer": {"scores", "alerts"},
     "paper": {"paper_trades"},
     "exits": {"exit_signals"},

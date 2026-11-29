@@ -1,0 +1,63 @@
+[
+  {
+    "signature": "sig-buy-1",
+    "timestamp": 1700001800,
+    "slot": 250,
+    "fee": 5000,
+    "feePayer": "WALLET1",
+    "type": "SWAP",
+    "source": "PUMP_FUN",
+    "transactionError": null,
+    "accountData": [{"account": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"}],
+    "events": {
+      "swap": {
+        "nativeInput": {"account": "WALLET1", "amount": "500000000"},
+        "tokenOutputs": [{
+          "mint": "MINT1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "userAccount": "WALLET1",
+          "rawTokenAmount": {"tokenAmount": "1000000", "decimals": 6}
+        }]
+      }
+    }
+  },
+  {
+    "signature": "sig-fail",
+    "timestamp": 1700001900,
+    "slot": 251,
+    "fee": 5000,
+    "type": "SWAP",
+    "source": "PUMP_FUN",
+    "transactionError": {"InstructionError": [0, "Custom"]},
+    "events": {"swap": {
+      "nativeInput": {"account": "WALLET1", "amount": "100000000"},
+      "tokenOutputs": [{"mint": "MINT1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "userAccount": "WALLET1", "tokenAmount": 1}]
+    }}
+  },
+  {
+    "signature": "sig-zero",
+    "timestamp": 1700002000,
+    "type": "SWAP",
+    "source": "PUMP_FUN",
+    "transactionError": null,
+    "events": {"swap": {
+      "nativeInput": {"account": "WALLET1", "amount": "0"},
+      "tokenOutputs": [{"mint": "MINT1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "userAccount": "WALLET1", "tokenAmount": 0}]
+    }}
+  },
+  {
+    "signature": "sig-multi",
+    "timestamp": 1700002100,
+    "slot": 260,
+    "fee": 8000,
+    "type": "SWAP",
+    "source": "PUMP_AMM",
+    "transactionError": null,
+    "events": {"swap": {
+      "nativeInput": {"account": "WALLET1", "amount": "200000000"},
+      "tokenOutputs": [
+        {"mint": "MINTAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "userAccount": "WALLET1", "tokenAmount": 10},
+        {"mint": "MINTBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "userAccount": "WALLET1", "tokenAmount": 4}
+      ]
+    }}
+  }
+]

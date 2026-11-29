@@ -20,6 +20,10 @@ sources:
   solana_rpc:
     public_url: https://api.mainnet.solana.com
     # Set HELIUS_API_KEY in .env to use Helius free tier instead (10 RPS / ~1M credits per month)
+
+helius_backfill:
+  rps: 5                      # free plan allows 10 RPS; stay under it
+  credits_per_call: 100       # enhanced address history is 100 credits per HTTP call
   dexscreener:
     enabled: true
     base_url: https://api.dexscreener.com

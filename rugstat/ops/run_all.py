@@ -14,7 +14,8 @@ import time
 
 from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
 
-DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper"]
+DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper",
+           "wallet-tracker"]
 
 
 def run_all(only: list[str] | None = None) -> int:

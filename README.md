@@ -1,4 +1,4 @@
-# RUGSTAT v1.0.1
+# RUGSTAT v1.0.2
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
 (hard gates + 7 weighted rules), paper-trades the good ones with realistic fees/slippage, manages exits, grades outcomes,
@@ -38,6 +38,8 @@ py -3.11 -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env                # optional: put a free HELIUS_API_KEY in .env (recommended)
 python -m pytest -q                   # tests (Postgres tests skip without a DB)
+python -m rugstat backfill-wallets --days 30
+python -m rugstat wallet-tracker      # free PumpPortal account trades; Helius fills gaps
 python -m rugstat run-all             # everything; Ctrl+C stops all services
 ```
 

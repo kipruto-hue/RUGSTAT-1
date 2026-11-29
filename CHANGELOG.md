@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2
+
+- Helius wallet-history backfill (`python -m rugstat backfill-wallets`) for tracked traders: SWAP history, pump.fun and PumpSwap, resume cursor, 5 requests/second by default, backoff on 429.
+- Clean trade rows (deduped, failed and zero-amount rows dropped, ambiguous swaps flagged) plus a raw JSON archive under `data/helius_raw/` and a validation report.
+- FIFO rounds with partial exits feed Timing Lab and Tracked Traders. Coin pages show those trades and the coin age at the trade.
+- Live wallet tracker (`python -m rugstat wallet-tracker`) uses the free PumpPortal account-trade stream, with Helius gap-fill after a disconnect.
+- Wallets page: Data Quality panel and a Backfill button. `HELIUS_API_KEY` may be a bare key or a URL containing `api-key=`.
+
 ## 1.0.1
 
 - New dashboard: near-black layout, lime accents, RUGSTAT wordmark, sidebar, and status bar.
