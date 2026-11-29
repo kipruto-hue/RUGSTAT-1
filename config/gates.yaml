@@ -1,0 +1,11 @@
+# Hard gates (any failure -> score 0). Missing data fails closed.
+authorities_required: true
+rugcheck_danger_fails: true
+allow_missing_rugcheck_with_rpc: true   # our own RPC checks stand in when RugCheck has no cached report
+max_cluster_pct: 25
+dev_dump_pct: 50
+dev_dump_window_s: 600
+# NOTE for Erick: a pump.fun bonding curve holds at most ~85 SOL before graduation.
+# At SOL ~= $72 that's ~$6.1K, so $10,000 can only pass AFTER graduation.
+# Keep 10000 (spec) or lower it here, e.g. 3000, to trade pre-graduation coins.
+liquidity_min_usd: 10000

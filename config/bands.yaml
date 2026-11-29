@@ -1,0 +1,7 @@
+bands:
+  - {name: "<30k", max_usd: 30000}
+  - {name: "30k-100k", max_usd: 100000}
+  - {name: "100k-500k", max_usd: 500000}
+  - {name: "500k-2M", max_usd: 2000000}
+  - {name: ">2M", max_usd: 1.0e18}
+min_trades_to_disable: 30         # band_stats only disables a band after this many trades

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<p>Run <b>{{rid}}</b> · closed {{summ.closed}} · wins {{summ.wins}} · net PnL after fees <b>{{summ.pnl|n(4)}} SOL</b> · failed fills {{summ.failed}} · short_paper {{summ.short_wins}}/{{summ.short_n}} correct ·
+{% if status.killed %}<b class="bad">KILL SWITCH: {{status.kill_reason}}</b>{% endif %}</p>
+<form method="post" action="/reset-paper" class="inline">Reset paper engine (starts a new engine_run_id; old run stays stored): <input name="confirm" placeholder="type RESET" size="8"> <button>reset</button></form>
+<h2>Open positions</h2><table><tr><th>Entry</th><th>Coin</th><th>Size SOL</th><th>Entry price</th><th>Now</th><th>Unrealised %</th><th>Age s</th><th>Score</th><th>Band</th><th>Left</th><th>Plan</th></tr>
+{% for t in opens %}<tr><td>{{t.entry_utc_ms|ts}}</td><td><a href="/coin/{{t.mint}}">{{t.mint|short}}</a> {{t.side}}</td><td>{{t.size_sol}}</td><td>{{'%.3g'|format(t.entry_price_sol) if t.entry_price_sol else ''}}</td><td>{{'%.3g'|format(t.now_price) if t.now_price else ''}}</td>
+<td class="{{'ok' if (t.unreal_pct or 0) > 0 else 'bad'}}">{{t.unreal_pct|n(1)}}</td><td>{{t.age_s}}</td><td>{{t.score_at_entry|n(1)}}</td><td>{{t.mcap_band}}</td><td>{{t.remaining_frac|n(2)}}</td><td>window {{(t.exit_plan or {}).get('window_s')}} s</td></tr>{% endfor %}</table>
+<h2>Closed (long)</h2><table><tr><th>Exit</th><th>Coin</th><th>Size</th><th>PnL SOL</th><th>PnL %</th><th>Peak %</th><th>Hold s</th><th>Reason</th><th>Score</th><th>Band</th><th>Slip in/out %</th><th>Fees in/out</th></tr>
+{% for t in closed %}<tr><td>{{t.exit_utc_ms|ts}}</td><td><a href="/coin/{{t.mint}}">{{t.mint|short}}</a></td><td>{{t.size_sol}}</td><td class="{{'ok' if (t.pnl_sol_after_fees or 0) > 0 else 'bad'}}">{{t.pnl_sol_after_fees|n(4)}}</td><td>{{t.pnl_pct_after_fees|n(1)}}</td><td>{{t.peak_pct|n(1)}}</td><td>{{t.hold_time_s}}</td><td>{{t.exit_reason}}</td><td>{{t.score_at_entry|n(1)}}</td><td>{{t.mcap_band}}</td><td>{{t.entry_slippage_pct|n(2)}}/{{t.exit_slippage_pct|n(2)}}</td><td>{{t.entry_fees_sol|n(4)}}/{{t.exit_fees_sol|n(4)}}</td></tr>{% endfor %}</table>
+<h2>short_paper (rug-detector precision, paper only)</h2><table><tr><th>Entry</th><th>Coin</th><th>Signal</th><th>PnL %</th><th>Reason</th></tr>
+{% for t in shorts %}<tr><td>{{t.entry_utc_ms|ts}}</td><td>{{t.mint|short}}</td><td>{{(t.exit_plan or {}).get('signal')}}</td><td>{{t.pnl_pct_after_fees|n(1)}}</td><td>{{t.exit_reason}}</td></tr>{% endfor %}</table>
+{% endblock %}

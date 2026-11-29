@@ -1,0 +1,29 @@
+version: w-0001
+source: spec
+weights:
+  whale_signal: 30
+  buy_pressure: 20
+  early_structure: 15
+  holder_spread: 15
+  narrative_match: 10
+  momentum: 5
+  liquidity: 5
+params:
+  whale_base: {large_whale: 0.70, medium_ultra_sniper: 0.60, other: 0.35, excluded: 0.0}
+  callout_boost: 0.15
+  callout_window_s: 600
+  whale_window_s: 600
+  whale_min_hold_frac: 0.5
+  buyers_full: 15
+  sniper_full: 0.15
+  bundle_full: 0.25
+  top10_lo: 20
+  top10_hi: 40
+  top1_lo: 5
+  top1_hi: 15
+  narrative_src: {manual_note: 1.0, manual: 1.0, pumpfun_tracked_callout: 1.0, pumpfun_api: 1.0, dexscreener_meta: 0.5, keyword_list: 0.3}
+  holders_growth_full: 0.30
+  pc5_full: 25
+  overextended_pc5: 150
+  liq_lo: 10000
+  liq_hi: 50000

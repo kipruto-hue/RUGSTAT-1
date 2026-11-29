@@ -1,0 +1,8 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "order_request.v1", "type": "object",
+ "required": ["schema", "order_id", "mint", "action"],
+ "properties": {"schema": {"const": "order_request.v1"}, "order_id": {"type": "string"}, "mint": {"type": "string"},
+  "action": {"enum": ["buy", "sell"]}, "amount_sol": {"type": "number", "minimum": 0},
+  "sell_pct": {"type": "number", "minimum": 1, "maximum": 100}, "alert_id": {"type": "string"},
+  "reason": {"type": "string"},
+  "gate_snapshot": {"type": "object", "properties": {"all_passed": {"type": "boolean"}, "paper_trades_n": {"type": "integer"},
+     "checked_utc_ms": {"type": "integer"}}}}}

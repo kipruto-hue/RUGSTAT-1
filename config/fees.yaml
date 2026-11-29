@@ -1,0 +1,12 @@
+pump_curve_fee_pct: 1.25          # 0.30 creator + 0.95 protocol (pump.fun/docs/fees)
+pumpswap_fee_tiers:               # graduated; mcap_usd upper bound -> fee pct (edit from docs)
+  - {max_mcap_usd: 420000, fee_pct: 1.25}
+  - {max_mcap_usd: 1470000, fee_pct: 1.20}
+  - {max_mcap_usd: 2460000, fee_pct: 1.15}
+  - {max_mcap_usd: 1.0e18, fee_pct: 0.95}
+pumpportal_fee_pct: 0.5           # Local API (pumpportal.fun/fees)
+base_fee_lamports: 5000
+priority_fee_sol: 0.0005
+latency_ms: 2000
+failed_fill_rate: 0.05
+graduated_quote_reserve_sol: 85   # used when pool reserves unknown

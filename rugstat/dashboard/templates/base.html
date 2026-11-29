@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>RUGSTAT</title>
+{% block refresh %}<meta http-equiv="refresh" content="15">{% endblock %}
+<style>
+body{font:13px/1.4 system-ui,Segoe UI,Arial,sans-serif;margin:0;color:#111;background:#fff}
+nav{background:#111;color:#fff;padding:6px 12px}nav a{color:#fff;margin-right:14px;text-decoration:none}
+main{padding:10px 14px}table{border-collapse:collapse;margin:6px 0 14px}td,th{border:1px solid #ccc;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#f2f2f2}.ok{color:#070}.bad{color:#b00}.muted{color:#777}h2{font-size:15px;margin:14px 0 4px}
+form.inline{display:inline}pre{background:#f7f7f7;padding:6px;max-height:300px;overflow:auto;font-size:11px}
+.box{border:1px solid #ccc;padding:6px 10px;margin:6px 0;display:inline-block;vertical-align:top;margin-right:10px}
+</style></head><body>
+<nav><b>RUGSTAT {{version}}</b> &nbsp; <a href="/">Overview</a><a href="/evaluations">Evaluations</a><a href="/paper">Paper trades</a><a href="/wallets">Wallets &amp; callouts</a><a href="/stats">Hold-time / bands</a><a href="/weights">Weights</a><a href="/live">Live (locked)</a>
+<span class="muted" style="float:right">{{now}} ({{tz}})</span></nav>
+<main>{% block body %}{% endblock %}</main></body></html>

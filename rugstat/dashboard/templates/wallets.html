@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<h2>Tracked wallets</h2><p class="muted">Add wallets in config/tracked_wallets.csv (public addresses only).</p>
+<table><tr><th>Label</th><th>Wallet</th><th>Source</th><th>Active</th><th>Category</th><th>Closed 30d</th><th>Median SOL</th><th>Win rate</th><th>Net PnL 30d</th><th>Win hold p50 s</th><th>Callout dump</th><th>Note</th></tr>
+{% for w in tracked %}{% set p = profiles.get(w.wallet, {}) %}<tr><td>{{w.label}}</td><td><a href="https://solscan.io/account/{{w.wallet}}" target="_blank">{{w.wallet|short}}</a></td><td>{{w.source}}</td><td>{{w.active}}</td>
+<td>{{p.category}}</td><td>{{p.closed_positions_30d}}</td><td>{{p.median_position_sol|n(2)}}</td><td>{{p.win_rate_after_fees|n(2)}}</td><td>{{p.net_pnl_sol_30d|n(3)}}</td><td>{{p.hold_win_p50_s}}</td><td>{{p.callout_dump_rate|n(2)}}</td><td>{{w.note}}</td></tr>{% endfor %}</table>
+<h2>Recent tracked-wallet trades (7 d)</h2><table><tr><th>Time</th><th>Wallet</th><th>Coin</th><th>Side</th><th>SOL</th><th>Mcap $</th><th>Callout</th><th>Hold s</th><th>PnL SOL</th></tr>
+{% for t in trades %}<tr><td>{{t.block_utc_ms|ts}}</td><td>{{t.wallet|short}}</td><td><a href="/coin/{{t.mint}}">{{t.mint|short}}</a></td><td>{{t.side}}</td><td>{{t.sol_amount|n(3)}}</td><td>{{t.mcap_at_trade_usd|n(0)}}</td><td>{{t.is_callout}}</td><td>{{t.hold_duration_seconds or ''}}</td><td>{{t.realized_pnl_sol|n(3)}}</td></tr>{% endfor %}</table>
+<h2>Callout matches</h2><table><tr><th>Posted</th><th>Source</th><th>Poster</th><th>Tracked</th><th>Coin</th><th>Text</th><th>Matched trade Δ s</th></tr>
+{% for c in callouts %}<tr><td>{{c.posted_utc_ms|ts}}</td><td>{{c.source}}</td><td>{{c.poster_wallet|short}} {{c.poster_x_handle or ''}}</td><td>{{c.is_tracked}}</td><td>{{c.mint|short}}</td><td>{{c.text}}</td><td>{{c.trade_delta_s if c.trade_delta_s is not none else ''}}</td></tr>{% endfor %}</table>
+<h2>Discovery candidates</h2><table><tr><th>Wallet</th><th>Runners 14d</th><th>Profitable</th><th>Status</th><th>Reason</th></tr>
+{% for c in cands %}<tr><td>{{c.wallet|short}}</td><td>{{c.runners_14d}}</td><td>{{c.profitable_runners}}</td><td>{{c.status}}</td><td>{{c.reason}}</td></tr>{% endfor %}</table>
+{% endblock %}

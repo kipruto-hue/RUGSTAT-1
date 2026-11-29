@@ -1,0 +1,5 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "order_result.v1", "type": "object",
+ "description": "order_results row: {order_id, status: refused|simulated|sent|failed, tx_signature, payload}",
+ "required": ["schema"],
+ "properties": {"schema": {"const": "order_result.v1"}, "reasons": {"type": "array", "items": {"type": "string"}},
+  "amount": {"type": "string"}, "dry_run": {"type": "boolean"}, "action": {"type": "string"}, "error": {"type": "string"}}}

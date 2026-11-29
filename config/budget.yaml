@@ -1,0 +1,10 @@
+# Free-tier guard. rps = token bucket refill; burst; daily_cap = hard stop per UTC day.
+public_rpc:   {rps: 3,    burst: 6,  daily_cap: 200000}   # official: 100 req/10s per IP, 40/10s per method
+helius:       {rps: 8,    burst: 10, daily_cap: 33000}    # free: 10 RPS, ~1M credits/month
+custom_rpc:   {rps: 5,    burst: 10, daily_cap: 300000}
+dexscreener:  {rps: 0.8,  burst: 3,  daily_cap: 60000}    # 60-300 req/min depending on endpoint
+geckoterminal: {rps: 0.15, burst: 2, daily_cap: 10000}    # 30/min public; keep well under
+rugcheck:     {rps: 0.5,  burst: 2,  daily_cap: 20000}
+coingecko:    {rps: 0.05, burst: 1,  daily_cap: 2000}
+pumpfun_api:  {rps: 2,    burst: 2,  daily_cap: 50000}
+pumpportal_ws: {rps: 1,   burst: 5,  daily_cap: 1000}     # (re)connects

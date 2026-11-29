@@ -1,0 +1,101 @@
+# RUGSTAT main config. Secrets go in .env (never committed).
+timezone: Africa/Nairobi
+
+storage:
+  backend: csv              # csv (laptop) | postgres (Mac mini). Env STORAGE overrides.
+  data_dir: data            # env DATA_DIR overrides
+  database_url: ""          # env DATABASE_URL overrides
+  csv:
+    fsync_interval_s: 1.0
+    keep_plain_days: 1      # maintenance gzips finished UTC days
+
+sources:
+  pumpportal:
+    ws_url: wss://pumpportal.fun/api/data
+    subscribe_new_token: true      # free
+    subscribe_migration: true      # free
+    # PAID (PumpPortal charges per trade-stream subscription). Off by default:
+    subscribe_token_trades: false
+    subscribe_account_trades: false
+  solana_rpc:
+    public_url: https://api.mainnet.solana.com
+    # Set HELIUS_API_KEY in .env to use Helius free tier instead (10 RPS / ~1M credits per month)
+  dexscreener:
+    enabled: true
+    base_url: https://api.dexscreener.com
+  geckoterminal:
+    enabled: true
+    base_url: https://api.geckoterminal.com/api/v2
+    trending_every_s: 300
+  rugcheck:
+    enabled: true
+    base_url: https://api.rugcheck.xyz/v1
+    retry_missing_s: 120
+  sol_price:
+    every_s: 60
+  pumpfun_api:              # optional plug-in, OFF until approved; needs PUMPFUN_API_KEY
+    enabled: false
+    base_url: ""            # fill in from the official docs once approved
+    rps: 2
+    daily_cap: 50000
+
+collector:
+  tier0_sweep_s: 60          # curve reads for every coin < tier0_max_age_s
+  tier0_max_age_s: 7200
+  tier1_snapshot_s: 30       # first hour
+  tier1_snapshot_late_s: 300 # after first hour
+  tier1_mcap_usd: 15000      # promote at this mcap
+  tier1_max_coins: 150
+  tier1_max_age_s: 86400
+  dev_check_s: 60            # dev balance re-checks for coins < 10 min old
+  wallet_poll_s: 20          # tracked-wallet signature polling
+  holders_every_s: 120       # top-holder checks for Tier 1 coins
+
+scorer:
+  tier0_rescore_s: 60
+  tier1_rescore_s: 30
+  max_age_s: 7200            # stop scoring coins older than this unless Tier 1
+  alert_threshold: 70        # default; dashboard setting overrides
+  high_conviction: 85
+  cooldown_s: 3600
+
+paper:
+  bankroll_sol: 1.4
+  position_size_sol: 0.14    # default ~= $10 at 71.79 SOL/USD on 29 Nov 2026
+  sizing_mode: manual        # manual | auto
+  auto_pct_of_equity: 0.05
+  auto_max_sol: 0.5
+  max_open_positions: 5
+  daily_loss_limit_pct: 20   # stop paper trading after -20% of bankroll in a UTC day
+  max_consecutive_losses: 5
+  short_window_s: 600        # short_paper rows close after this window
+
+live:                        # P7 Rust trader - HARD-LOCKED (see README "Live trading (P7)")
+  size_sol: 0                # default 0 = locked; set on the dashboard /live page
+  max_size_sol: 0.25         # hard cap, enforced again inside the Rust trader
+  confirm_phrase: "I ACCEPT LIVE TRADING RISK"
+  confirm_valid_h: 24        # dashboard confirmation expires after 24 h
+  # keypair: env RUGSTAT_KEYPAIR_PATH -> a local file OUTSIDE the repo (never committed)
+  dry_run: true              # simulateTransaction only, until you set false
+
+grader:
+  every_s: 900
+  min_labeled_rows: 2000
+  test_frac: 0.2
+  min_trades_live: 200
+  max_worst_streak: 8
+  min_stable_weeks: 3
+  weights_auto_apply: false  # new weights need approval on the dashboard
+
+profiler:
+  every_s: 86400
+  discovery_max_runners_per_day: 20
+  discovery_early_sigs: 50
+  backfill_max_sigs_per_wallet: 300
+  promote_min_win_rate: 0.40
+  demote_inactive_days: 14
+  max_tracked: 1000
+
+dashboard:
+  host: 127.0.0.1
+  port: 8787

@@ -1,0 +1,23 @@
+stop_loss_pct: -35
+take_profit_pct: 100
+take_profit_sell_frac: 0.5
+trail_arm_pct: 60
+trail_drop_pct: 25
+whale_exit_sell_frac: 0.5
+fade_snapshots: 3
+fade_ema_s: 120
+fade_buy_ratio: 0.45
+giveback_arm_pct: 30
+giveback_pct: 20
+default_window_s: 1200
+window_min_s: 120
+window_max_s: 3600
+window_min_n: 30
+check_every_s: 5
+rug:
+  dev_single_sell_pct: 20
+  dev_5m_sell_pct: 30
+  holder_60s_sell_pct: 30
+  liq_drop_60s_pct: 25
+  sell_buy_ratio_2m: 3
+  sell_vol_x_notional: 2

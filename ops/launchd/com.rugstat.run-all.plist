@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copy to ~/Library/LaunchAgents/ after replacing __RUGSTAT_DIR__ (ops/install_mac.sh does this). -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.rugstat.run-all</string>
+  <key>WorkingDirectory</key><string>__RUGSTAT_DIR__</string>
+  <key>ProgramArguments</key><array>
+    <string>__RUGSTAT_DIR__/.venv/bin/python</string><string>-m</string><string>rugstat</string><string>run-all</string>
+  </array>
+  <key>EnvironmentVariables</key><dict><key>STORAGE</key><string>postgres</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>__RUGSTAT_DIR__/data/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key><string>__RUGSTAT_DIR__/data/logs/launchd.err.log</string>
+</dict></plist>

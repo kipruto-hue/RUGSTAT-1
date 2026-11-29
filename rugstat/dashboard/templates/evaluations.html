@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<form>Decision <select name="decision"><option value="">any</option>{% for d in ['skip','watch','paper','paper_high'] %}<option {{'selected' if d==decision}}>{{d}}</option>{% endfor %}</select>
+Hours <input name="hours" value="{{hours}}" size="3"> <label><input type="checkbox" name="passed" value="1" {{'checked' if passed}}> gates passed only</label> <button>filter</button></form>
+<p>Gate outcomes: {% for k,v in fails.items() %}<b>{{k}}</b> {{v}} · {% endfor %}</p>
+<table><tr><th>Time</th><th>Coin</th><th>Tier</th><th>Gates</th><th>Score</th><th>Decision</th>{% for r in rules %}<th>{{r}}</th>{% endfor %}<th>Mcap $</th><th>Liq $</th><th>Age</th></tr>
+{% for s in rows %}{% set c = coins.get(s.mint, {}) %}<tr>
+<td>{{s.ts_utc_ms|ts}}</td><td><a href="/coin/{{s.mint}}">{{c.ticker or ''}} {{s.mint|short}}</a></td><td>{{s.eval_tier}}</td>
+<td class="{{'ok' if s.gates_passed else 'bad'}}">{{'pass' if s.gates_passed else 'FAIL: ' ~ s.failed_gate}}</td>
+<td><b>{{s.total_score|n(1)}}</b></td><td>{{s.decision}}{% if s.inputs and s.inputs.cooldown %} (cooldown){% endif %}</td>
+{% for r in rules %}<td>{{s[r]|n(2)}}</td>{% endfor %}
+<td>{{s.mcap_at_score_usd|n(0)}}</td><td>{{(s.gate_detail or {}).get('liquidity_usd')|n(0)}}</td><td>{{s.coin_age_s}}s</td></tr>{% endfor %}</table>
+{% endblock %}

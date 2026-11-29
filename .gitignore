@@ -1,0 +1,34 @@
+# --- secrets: NEVER commit ---
+.env
+*.env.local
+*keypair*
+!trader/src/keypair.rs
+*key*.json
+*.key
+*.pem
+id.json
+wallet*.json
+secrets/
+
+# --- data / runtime ---
+data/
+*.dump
+*.sql.gz
+*.log
+
+# --- python ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- rust ---
+trader/target/
+target/
+
+# --- os/editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

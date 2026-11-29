@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block body %}
+<div class="box"><h2>Test Engine</h2>
+{% set p = status.get('paper', {}) %}
+State: {% if ctl.paused %}<b class="bad">PAUSED</b>{% elif p.killed %}<b class="bad">KILL SWITCH: {{p.kill_reason}}</b>{% else %}<b class="ok">running</b>{% endif %}<br>
+Run: {{ctl.engine_run_id}}<br>
+<form class="inline" method="post" action="/pause"><button>Pause (closes nothing, blocks new entries)</button></form>
+<form class="inline" method="post" action="/resume"><button>Resume / reset kill switch</button></form>
+</div>
+<div class="box"><h2>Gate progress toward live</h2>
+{% if gate %}
+<table><tr><th>Check</th><th>Now</th><th>Need</th><th></th></tr>
+<tr><td>Completed paper trades</td><td>{{gate.paper_trades_n}}</td><td>≥ {{need.min_trades_live}}</td><td>{{'✔' if gate.detail.checks.trades else '✘'}}</td></tr>
+<tr><td>Net PnL after fees (SOL)</td><td>{{gate.net_pnl_sol|n(4)}}</td><td>&gt; 0</td><td>{{'✔' if gate.detail.checks.net_profitable else '✘'}}</td></tr>
+<tr><td>Worst losing streak</td><td>{{gate.worst_streak}}</td><td>&lt; {{need.max_worst_streak}}</td><td>{{'✔' if gate.detail.checks.worst_streak else '✘'}}</td></tr>
+<tr><td>Stable weeks</td><td>{{gate.weeks_stable}}</td><td>≥ {{need.min_stable_weeks}}</td><td>{{'✔' if gate.detail.checks.weeks else '✘'}}</td></tr>
+</table>All passed: <b>{{gate.all_passed}}</b> <span class="muted">(updated {{gate.ts_utc_ms|ts}})</span>
+{% else %}<span class="muted">Grader has not run yet.</span>{% endif %}
+<br><span class="muted">Live trader: <a href="/live">{{ "enabled" if ctl.live_enabled else "disabled" }}</a>, size {{ctl.live_size_sol}} SOL.</span>
+</div>
+<div class="box"><h2>Settings (saved to the control table)</h2>
+<table>{% for k in editable %}<tr><td>{{k}}</td><td><form class="inline" method="post" action="/settings">
+<input type="hidden" name="key" value="{{k}}"><input name="value" value="{{ctl[k]}}" size="10"> <button>save</button></form></td></tr>{% endfor %}
+<tr><td>live_size_sol</td><td>{{ctl.live_size_sol}} <a href="/live">(set on /live)</a></td></tr></table>
+<span class="muted">sizing_mode: manual = paper_size_sol; auto = min(auto_max_sol, equity × auto_pct_of_equity)</span>
+</div>
+<h2>Services</h2>
+<table><tr><th>Service</th><th>Last heartbeat</th><th>Detail</th></tr>
+{% for name, s in status.items() %}<tr><td>{{name}}</td><td class="{{'ok' if s.age_s < 180 else 'bad'}}">{{s.age_s}} s ago</td>
+<td><pre style="max-height:110px">{{ s|j }}</pre></td></tr>{% endfor %}</table>
+<h2>Rows (last hour)</h2><table>{% for k,v in counts.items() %}<tr><td>{{k}}</td><td>{{v}}</td></tr>{% endfor %}</table>
+<h2>Free-tier budget today (UTC)</h2><table><tr><th>Provider</th><th>Requests</th><th>Errors</th><th>429s</th><th>Daily cap</th></tr>
+{% for p,b in budget.items() %}<tr><td>{{p}}</td><td>{{b.requests}}</td><td>{{b.errors}}</td><td>{{b.rate_limited}}</td><td>{{b.cap}}</td></tr>{% endfor %}</table>
+{% endblock %}

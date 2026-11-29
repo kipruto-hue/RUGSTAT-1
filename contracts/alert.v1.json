@@ -1,0 +1,12 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "alert.v1", "type": "object",
+ "required": ["schema", "alert_id", "mint", "score", "tier", "weights_version", "rule_values", "gates", "market", "created_utc_ms"],
+ "properties": {
+  "schema": {"const": "alert.v1"}, "alert_id": {"type": "string"}, "mint": {"type": "string"},
+  "score": {"type": "number", "minimum": 0, "maximum": 100}, "tier": {"enum": ["normal", "high"]},
+  "weights_version": {"type": "string"},
+  "rule_values": {"type": "object", "properties": {"whale_signal": {"type": "number"}, "buy_pressure": {"type": "number"},
+     "early_structure": {"type": "number"}, "holder_spread": {"type": "number"}, "narrative_match": {"type": "number"},
+     "momentum": {"type": "number"}, "liquidity": {"type": "number"}}},
+  "gates": {"type": "object", "properties": {"all_passed": {"const": true}, "detail": {"type": "object"}}},
+  "market": {"type": "object"}, "trigger_wallets": {"type": "array", "items": {"type": "string"}},
+  "created_utc_ms": {"type": "integer"}}}

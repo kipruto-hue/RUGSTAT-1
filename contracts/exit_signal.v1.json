@@ -1,0 +1,6 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "exit_signal.v1", "type": "object",
+ "description": "exit_signals row: {signal_id, mint, position_kind: paper|live|short_paper, position_id, reason, payload}",
+ "required": ["schema"],
+ "properties": {"schema": {"const": "exit_signal.v1"}, "sell_frac": {"type": "number", "minimum": 0, "maximum": 1},
+  "price_sol": {"type": ["number", "null"]}, "urgency": {"enum": ["immediate", "normal"]},
+  "mcap_usd": {"type": ["number", "null"]}, "launch_utc_ms": {"type": ["integer", "null"]}}}

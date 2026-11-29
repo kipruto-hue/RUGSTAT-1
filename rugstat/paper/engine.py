@@ -1,0 +1,282 @@
+"""Test Engine - isolated paper trading process.
+
+* Receives the same alerts live would (alerts channel).
+* Simulates fills with fees, slippage, latency and failed fills.
+* Writes ONLY paper_trades. Imports nothing that can place an order (tested).
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import random
+
+from rugstat.common.config import load_config
+from rugstat.common.control import Controls
+from rugstat.common.ids import uuid7
+from rugstat.common.time import now_ms
+from rugstat.paper import fees as F
+from rugstat.paper import killswitch
+from rugstat.paper.market import first_price_after, latest_price
+from rugstat.storage.base import open_storage
+
+log = logging.getLogger("rugstat.paper")
+
+
+class PaperEngine:
+    def __init__(self, storage=None, cfg=None, rng: random.Random | None = None):
+        self.cfg = cfg or load_config()
+        self.st = storage or open_storage("paper")
+        self.ctl = Controls(self.st)
+        self.fees = self.cfg.get("fees", {})
+        self.rng = rng or random.Random()
+        self.killed, self.kill_reason = False, ""
+        self.handled_signals: set[str] = set()
+        self.handled_alerts: set[str] = set()
+        self.stats = {"alerts": 0, "opened": 0, "closed": 0, "failed_fills": 0, "skipped": 0, "shorts": 0}
+
+    # ---------------------------------------------------------------- state
+    def trades(self) -> list[dict]:
+        return self.st.latest_all("paper_trades")
+
+    def run_id(self) -> str:
+        return self.ctl.get("engine_run_id", "run-0001")
+
+    def open_positions(self, side: str | None = "long") -> list[dict]:
+        rid = self.run_id()
+        return [t for t in self.trades() if t.get("status") == "open" and t.get("engine_run_id") == rid
+                and (side is None or t.get("side") == side)]
+
+    def equity(self) -> float:
+        rid = self.run_id()
+        bank = float(self.ctl.get("paper_bankroll_sol", 1.4))
+        return bank + sum(t.get("pnl_sol_after_fees") or 0 for t in self.trades()
+                          if t.get("engine_run_id") == rid and t.get("status") == "closed" and t.get("side") == "long")
+
+    def size(self) -> float:
+        c = self.ctl.all()
+        if c.get("sizing_mode") == "auto":
+            return round(min(float(c.get("auto_max_sol", 0.5)), self.equity() * float(c.get("auto_pct_of_equity", 0.05))), 4)
+        return float(c.get("paper_size_sol", 0.14))
+
+    def exit_window_s(self, band: str | None) -> int:
+        ex = self.cfg.get("exits", {})
+        rows = [r for r in self.st.latest_all("hold_time_stats") if r.get("mcap_band") == band]
+        if rows:
+            latest_date = max(r["as_of_date"] for r in rows)
+            for r in rows:
+                if r["as_of_date"] == latest_date and r.get("cohort") == "combined" and r.get("exit_window_s"):
+                    return int(r["exit_window_s"])
+        return int(ex.get("default_window_s", 1200))
+
+    # ---------------------------------------------------------------- entries
+    def check_kill(self) -> None:
+        killed, reason = killswitch.check(self.ctl.all(), self.trades())
+        if killed and not self.killed:
+            log.warning("KILL SWITCH: %s - closing all paper positions", reason)
+            for t in self.open_positions(side=None):
+                self.close(t, reason="kill_switch", frac=1.0)
+        self.killed, self.kill_reason = killed, reason
+
+    def on_alert(self, a: dict, now: int | None = None) -> dict | None:
+        aid = a["alert_id"]
+        if aid in self.handled_alerts:
+            return None
+        self.handled_alerts.add(aid)
+        self.stats["alerts"] += 1
+        payload = a.get("payload") or {}
+        mint = a["mint"]
+        self.check_kill()
+        if self.killed:
+            self.stats["skipped"] += 1
+            return None
+        opens = self.open_positions()
+        if any(t["mint"] == mint for t in opens):
+            self.stats["skipped"] += 1
+            return None
+        if len(opens) >= int(self.ctl.get("max_open_positions", 5)):
+            self.stats["skipped"] += 1
+            return None
+        if any(t.get("alert_id") == aid for t in self.trades()):
+            return None
+        return self.enter(a, payload, now)
+
+    def enter(self, a: dict, payload: dict, now: int | None = None, price: dict | None = None) -> dict:
+        created = payload.get("created_utc_ms") or a.get("ts_utc_ms") or now_ms()
+        latency = int(self.fees.get("latency_ms", 2000))
+        if price is None:
+            price = first_price_after(self.st, a["mint"], created + latency)
+        size = self.size()
+        mkt = payload.get("market") or {}
+        base = {"id": uuid7(), "alert_id": a["alert_id"], "engine_run_id": self.run_id(), "mint": a["mint"],
+                "side": "long", "size_sol": size, "score_at_entry": payload.get("score"),
+                "all_rule_values": payload.get("rule_values"), "weights_version": payload.get("weights_version"),
+                "mcap_band": mkt.get("mcap_band"), "trigger_wallets": payload.get("trigger_wallets")}
+        if price is None:
+            row = dict(base, status="failed_fill", exit_reason="no_price_after_latency")
+            self.st.upsert("paper_trades", row)
+            self.stats["failed_fills"] += 1
+            return row
+        if self.rng.random() < float(self.fees.get("failed_fill_rate", 0.05)):
+            row = dict(base, status="failed_fill", exit_reason="simulated_dropped_tx", entry_utc_ms=price["ts"])
+            self.st.upsert("paper_trades", row)
+            self.stats["failed_fills"] += 1
+            return row
+        fill = F.buy(size, price["price_sol"], self.fees, v_sol=price.get("v_sol"), v_tokens=price.get("v_tokens"),
+                     graduated=price["graduated"], mcap_usd=price.get("mcap_usd"))
+        window = self.exit_window_s(mkt.get("mcap_band"))
+        ex = self.cfg.get("exits", {})
+        plan = {"tokens": fill.tokens, "entry_spot": fill.spot_price_sol, "tp_pct": ex.get("take_profit_pct", 100),
+                "sl_pct": ex.get("stop_loss_pct", -35), "trail_pct": ex.get("trail_drop_pct", 25),
+                "window_s": window, "tp_done": False, "realized_sol": 0.0, "realized_fees": fill.fees_sol,
+                "tokens_left": fill.tokens}
+        row = dict(base, status="open", remaining_frac=1.0, entry_utc_ms=price["ts"],
+                   entry_price_sol=fill.avg_price_sol, entry_mcap_usd=price.get("mcap_usd"),
+                   entry_slippage_pct=fill.slippage_pct, entry_fees_sol=fill.fees_sol, exit_plan=plan, peak_pct=0.0)
+        self.st.upsert("paper_trades", row)
+        self.stats["opened"] += 1
+        log.info("PAPER OPEN %s size=%.3f price=%.3g slip=%.2f%%", a["mint"], size, fill.avg_price_sol, fill.slippage_pct)
+        return row
+
+    # ---------------------------------------------------------------- exits
+    def close(self, t: dict, reason: str, frac: float = 1.0, price: dict | None = None, now: int | None = None) -> dict:
+        now = now or now_ms()
+        price = price or latest_price(self.st, t["mint"], now - 3600_000)
+        plan = dict(t.get("exit_plan") or {})
+        if t.get("side") == "short_paper":
+            return self._close_short(t, reason, price, now)
+        tokens_left = float(plan.get("tokens_left") or 0)
+        sell_tokens = tokens_left if frac >= 0.999 else tokens_left * frac
+        if price is None:
+            fill = F.Fill(0.0, sell_tokens, 0.0, 0.0, 100.0, F.fixed_fee(self.fees))  # no price: assume total loss
+        else:
+            fill = F.sell(sell_tokens, price["price_sol"], self.fees, v_sol=price.get("v_sol"),
+                          v_tokens=price.get("v_tokens"), graduated=price["graduated"], mcap_usd=price.get("mcap_usd"))
+        plan["realized_sol"] = float(plan.get("realized_sol") or 0) + fill.sol
+        plan["realized_fees"] = float(plan.get("realized_fees") or 0) + fill.fees_sol
+        plan["tokens_left"] = tokens_left - sell_tokens
+        if reason == "take_profit":
+            plan["tp_done"] = True
+        row = dict(t)
+        row["exit_plan"] = plan
+        size = float(t.get("size_sol") or 0)
+        entry_spot = float(plan.get("entry_spot") or t.get("entry_price_sol") or 0)
+        if price and entry_spot:
+            row["peak_pct"] = max(float(t.get("peak_pct") or 0), (price["price_sol"] / entry_spot - 1) * 100)
+        if plan["tokens_left"] <= 1e-12:
+            pnl = plan["realized_sol"] - size
+            row.update(status="closed", remaining_frac=0.0, exit_utc_ms=price["ts"] if price else now,
+                       exit_price_sol=fill.avg_price_sol, exit_mcap_usd=(price or {}).get("mcap_usd"),
+                       exit_slippage_pct=fill.slippage_pct, exit_fees_sol=plan["realized_fees"] - (t.get("entry_fees_sol") or 0),
+                       pnl_sol_after_fees=pnl, pnl_pct_after_fees=pnl / size * 100 if size else None,
+                       pnl_sol_gross=pnl + plan["realized_fees"],
+                       hold_time_s=int(((price["ts"] if price else now) - (t.get("entry_utc_ms") or now)) / 1000),
+                       exit_reason=reason)
+            self.stats["closed"] += 1
+            log.info("PAPER CLOSE %s reason=%s pnl=%.4f SOL", t["mint"], reason, pnl)
+        else:
+            row["remaining_frac"] = plan["tokens_left"] / float(plan.get("tokens") or 1)
+            row["exit_reason"] = f"partial:{reason}"
+        self.st.upsert("paper_trades", row)
+        return row
+
+    def open_short(self, mint: str, signal: dict, now: int | None = None) -> dict | None:
+        """short_paper: log every rug-detector firing as a paper-only short to measure its precision."""
+        now = now or now_ms()
+        if any(t["mint"] == mint and t.get("side") == "short_paper" for t in self.open_positions(side=None)):
+            return None
+        price = latest_price(self.st, mint, now - 600_000)
+        if not price:
+            return None
+        row = {"id": uuid7(), "engine_run_id": self.run_id(), "mint": mint, "side": "short_paper", "size_sol": self.size(),
+               "status": "open", "remaining_frac": 1.0, "entry_utc_ms": price["ts"], "entry_price_sol": price["price_sol"],
+               "entry_mcap_usd": price.get("mcap_usd"), "exit_reason": None,
+               "exit_plan": {"window_s": self.cfg.get("paper.short_window_s", 600), "signal": signal.get("reason")}}
+        self.st.upsert("paper_trades", row)
+        self.stats["shorts"] += 1
+        return row
+
+    def _close_short(self, t, reason, price, now):
+        size = float(t.get("size_sol") or 0)
+        entry = float(t.get("entry_price_sol") or 0)
+        exitp = price["price_sol"] if price else 0.0
+        gross_ret = (entry / exitp - 1) if exitp else 1.0     # short: profit when price falls
+        gross_ret = max(-1.0, min(gross_ret, 1.0))
+        fee = 2 * size * F.pct_fee(self.fees, False, None) + 2 * F.fixed_fee(self.fees)
+        pnl = size * gross_ret - fee
+        row = dict(t, status="closed", remaining_frac=0.0, exit_utc_ms=price["ts"] if price else now,
+                   exit_price_sol=exitp, pnl_sol_gross=size * gross_ret, pnl_sol_after_fees=pnl,
+                   pnl_pct_after_fees=pnl / size * 100 if size else None,
+                   hold_time_s=int(((price["ts"] if price else now) - t["entry_utc_ms"]) / 1000), exit_reason=reason)
+        self.st.upsert("paper_trades", row)
+        return row
+
+    def on_exit_signal(self, s: dict, now: int | None = None) -> dict | None:
+        sid = s["signal_id"]
+        if sid in self.handled_signals:
+            return None
+        self.handled_signals.add(sid)
+        p = s.get("payload") or {}
+        if s.get("position_kind") == "short_paper":
+            return self.open_short(s["mint"], {"reason": s.get("reason")}, now)
+        t = next((x for x in self.open_positions() if x["id"] == s.get("position_id")), None)
+        if not t:
+            return None
+        return self.close(t, s.get("reason") or "signal", float(p.get("sell_frac", 1.0)), now=now)
+
+    def housekeeping(self, now: int | None = None) -> None:
+        now = now or now_ms()
+        self.check_kill()
+        for t in self.open_positions(side="short_paper"):
+            w = int((t.get("exit_plan") or {}).get("window_s", 600))
+            if now - (t.get("entry_utc_ms") or now) >= w * 1000:
+                self.close(t, "short_window")
+
+    # ---------------------------------------------------------------- run
+    async def run(self):
+        import json
+        start = now_ms() - 60_000
+
+        async def alerts():
+            async for a in self.st.subscribe("alerts", since_utc_ms=start):
+                try:
+                    await asyncio.sleep(0)
+                    created = (a.get("payload") or {}).get("created_utc_ms") or a["ts_utc_ms"]
+                    wait = created + int(self.fees.get("latency_ms", 2000)) - now_ms() + 500
+                    if wait > 0:
+                        await asyncio.sleep(wait / 1000)
+                    for _ in range(30):   # wait for the first price after alert + latency
+                        if first_price_after(self.st, a["mint"], created + int(self.fees.get("latency_ms", 2000))):
+                            break
+                        await asyncio.sleep(3)
+                    self.on_alert(a)
+                except Exception as e:
+                    log.exception("alert failed: %s", e)
+
+        async def signals():
+            async for s in self.st.subscribe("exit_signals", since_utc_ms=start):
+                try:
+                    self.on_exit_signal(s)
+                except Exception as e:
+                    log.exception("signal failed: %s", e)
+
+        async def house():
+            while True:
+                try:
+                    self.housekeeping()
+                    p = self.cfg.data_dir / "status"
+                    p.mkdir(parents=True, exist_ok=True)
+                    (p / "paper.json").write_text(json.dumps({"ts": now_ms(), "killed": self.killed,
+                                                              "kill_reason": self.kill_reason, **self.stats}),
+                                                  encoding="utf-8")
+                except Exception as e:
+                    log.exception("housekeeping: %s", e)
+                await asyncio.sleep(5)
+
+        await asyncio.gather(alerts(), signals(), house())
+
+
+def main():
+    from rugstat.common.logs import setup
+
+    setup("paper")
+    asyncio.run(PaperEngine().run())

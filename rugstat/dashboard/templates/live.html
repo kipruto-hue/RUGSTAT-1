@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block body %}
+<h2>Live trading (P7 Rust trader) — HARD-LOCKED</h2>
+<p>Status: {% if ok %}<b class="ok">all locks pass</b> — the Rust trader may start{% else %}<b class="bad">LOCKED</b>{% endif %}</p>
+{% if why %}<ul>{% for w in why %}<li class="bad">{{w}}</li>{% endfor %}</ul>{% endif %}
+<table>
+<tr><td>Paper gates (Grader)</td><td>{{'passed' if gate and gate.all_passed else 'not passed'}} · {{gate.paper_trades_n if gate else 0}} trades</td></tr>
+<tr><td>live_enabled</td><td>{{ctl.live_enabled}}
+ <form class="inline" method="post" action="/live/enable"><input type="hidden" name="enabled" value="{{'false' if ctl.live_enabled else 'true'}}"><button>{{'Disable' if ctl.live_enabled else 'Enable'}}</button></form></td></tr>
+<tr><td>Dashboard confirmation</td><td>{{ctl.live_confirmed_utc_ms|ts if ctl.live_confirmed_utc_ms else 'none'}} (valid 24 h)
+ <form class="inline" method="post" action="/live/confirm">Type <code>{{phrase}}</code>: <input name="phrase" size="30"> <button>Confirm</button></form></td></tr>
+<tr><td>live_size_sol (default 0 = locked)</td><td><form class="inline" method="post" action="/live/size"><input name="value" value="{{ctl.live_size_sol}}" size="6"> <button>save</button></form> max {{[ctl.live_max_size_sol, hard_max]|min}} SOL</td></tr>
+</table>
+<p class="muted">The trader also needs RUGSTAT_KEYPAIR_PATH pointing to a keypair file OUTSIDE this folder, STORAGE=postgres, and runs simulateTransaction only until RUGSTAT_DRY_RUN=false. Disabling here stops the trader within a second.</p>
+<h2>Order requests</h2><table><tr><th>Time</th><th>Action</th><th>Coin</th><th>Payload</th><th>Result</th></tr>
+{% for o in orders %}{% set r = results.get(o.order_id) %}<tr><td>{{o.ts_utc_ms|ts}}</td><td>{{o.action}}</td><td>{{o.mint|short}}</td><td><code>{{o.payload|tojson}}</code></td><td>{{r.status if r else 'pending'}} {{r.tx_signature if r and r.tx_signature else ''}}</td></tr>{% endfor %}</table>
+<h2>Live trades</h2><table><tr><th>Entry</th><th>Coin</th><th>Size</th><th>Status</th><th>Entry tx</th><th>Exit tx</th><th>Reason</th></tr>
+{% for t in trades %}<tr><td>{{t.entry_utc_ms|ts}}</td><td>{{t.mint|short}}</td><td>{{t.size_sol}}</td><td>{{t.status}}</td><td>{{t.entry_tx|short}}</td><td>{{t.exit_tx|short}}</td><td>{{t.exit_reason or ''}}</td></tr>{% endfor %}</table>
+{% endblock %}

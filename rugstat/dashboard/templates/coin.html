@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block refresh %}{% endblock %}{% block body %}
+<h2>{{coin.name if coin else ''}} ({{coin.ticker if coin else ''}}) — {{mint}}</h2>
+<a href="https://dexscreener.com/solana/{{mint}}" target="_blank">DexScreener</a> · <a href="https://rugcheck.xyz/tokens/{{mint}}" target="_blank">RugCheck</a>
+<pre>{{coin|j}}</pre>
+<h2>Why acted / why skipped (scores)</h2>
+<table><tr><th>Time</th><th>Gates</th><th>Score</th><th>Decision</th>{% for r in rules %}<th>{{r}}</th>{% endfor %}<th>Gate detail / inputs</th></tr>
+{% for s in scores %}<tr><td>{{s.ts_utc_ms|ts}}</td><td class="{{'ok' if s.gates_passed else 'bad'}}">{{'pass' if s.gates_passed else s.failed_gate}}</td><td>{{s.total_score|n(1)}}</td><td>{{s.decision}}</td>
+{% for r in rules %}<td>{{s[r]|n(2)}}</td>{% endfor %}<td><details><summary>show</summary><pre>{{s.gate_detail|j}}
+{{s.inputs|j}}</pre></details></td></tr>{% endfor %}</table>
+<h2>Snapshots</h2><table><tr><th>Time</th><th>Source</th><th>Price SOL</th><th>Mcap $</th><th>Liq $</th><th>Curve SOL</th><th>Buys/Sells 5m</th><th>Vol 5m $</th><th>Δ5m %</th></tr>
+{% for s in snaps %}<tr><td>{{s.ts_utc_ms|ts}}</td><td>{{s.source}}</td><td>{{'%.3g'|format(s.price_sol) if s.price_sol else ''}}</td><td>{{s.market_cap_usd|n(0)}}</td><td>{{s.liquidity_usd|n(0)}}</td><td>{{s.curve_real_sol|n(2)}}</td><td>{{s.buy_count_5m or ''}}/{{s.sell_count_5m or ''}}</td><td>{{s.volume_usd_5m|n(0)}}</td><td>{{s.price_change_5m_pct|n(1)}}</td></tr>{% endfor %}</table>
+<h2>Rug checks</h2><table><tr><th>Time</th><th>Source</th><th>Danger</th><th>Top1 %</th><th>Top10 %</th><th>Cluster %</th><th>Risks</th></tr>
+{% for r in rugs %}<tr><td>{{r.ts_utc_ms|ts}}</td><td>{{r.source}}</td><td>{{r.danger}}</td><td>{{r.top_1_holder_pct|n(1)}}</td><td>{{r.top_10_holder_pct|n(1)}}</td><td>{{r.max_cluster_pct|n(1)}}</td><td>{% for x in (r.risks or []) %}{{x.name}} ({{x.level}}); {% endfor %}</td></tr>{% endfor %}</table>
+<h2>Events</h2><table>{% for e in events %}<tr><td>{{e.ts_utc_ms|ts}}</td><td>{{e.kind}}</td><td>{{e.pct_of_holding|n(1)}}</td><td><code>{{e.detail|tojson}}</code></td></tr>{% endfor %}</table>
+<h2>Tracked-wallet trades</h2><table>{% for t in whales %}<tr><td>{{t.block_utc_ms|ts}}</td><td>{{t.wallet|short}}</td><td>{{t.side}}</td><td>{{t.sol_amount|n(3)}} SOL</td><td>{{t.mcap_at_trade_usd|n(0)}}</td></tr>{% endfor %}</table>
+<h2>Callouts</h2><table>{% for c in callouts %}<tr><td>{{c.posted_utc_ms|ts}}</td><td>{{c.poster_wallet|short}} {{c.poster_x_handle or ''}}</td><td>{{c.text}}</td><td>trade Δ {{c.trade_delta_s}}</td></tr>{% endfor %}</table>
+<h2>Narrative matches</h2><table>{% for n in narr %}<tr><td>{{n.keyword}}</td><td>{{n.source}}</td><td>{{n.time_delta_s}} s</td></tr>{% endfor %}</table>
+{% endblock %}

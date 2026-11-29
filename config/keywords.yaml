@@ -1,0 +1,6 @@
+# Narrative keyword lists. Erick edits these. Matches against coin name / ticker / description.
+# source: manual_note (weight 1.0) unless overridden by notes in manual_inputs/narrative_notes.csv
+lists:
+  ai: [ai, agent, gpt, grok, neural]
+  politics: [trump, maga, election, vance]
+  animals: [dog, cat, frog, pepe, doge, shib]
