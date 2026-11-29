@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% block title %}Live Feed{% endblock %}{% block body %}
+<div class="page-head"><h1>Live Feed</h1><p>New launches · score, gates, curve, tracked traders</p></div>
+<div class="filters">
+  <button class="chip on" type="button" data-filter="">All</button>
+  <button class="chip" type="button" data-filter="pass">Gates passed</button>
+  <button class="chip" type="button" data-filter="hi">Score 85+</button>
+  <button class="chip" type="button" data-filter="traders">Has traders</button>
+  <input id="q" placeholder="Filter ticker or mint" style="margin-left:auto">
+</div>
+<div class="coin-grid" id="feed-root" data-empty="<div class='empty'><b>No launches yet</b>The collector has not written any coins.</div>">
+{% if not cards %}
+  <div class="empty"><b>No launches yet</b>The collector has not written any coins.</div>
+{% endif %}
+{% for c in cards %}
+  <a class="coin-card" href="/coin/{{ c.mint }}" data-pass="{{ 1 if c.gates_passed else 0 }}" data-band="{{ c.score_band }}" data-traders="{{ c.traders|length }}" data-text="{{ c.ticker }} {{ c.name }} {{ c.mint }}">
+    <div class="coin-img" style="background:linear-gradient(145deg,#14532d,#86efac)">{{ (c.ticker or '?')[:1] }}</div>
+    <div class="coin-body">
+      <div class="row"><span class="ticker">{{ c.ticker }}</span><span class="faint" data-ms="{{ c.launch_utc_ms or '' }}"></span></div>
+      <div class="row"><span class="muted">{{ c.name }}</span><span class="mcap">{% if c.mcap is not none %}${{ '{:,.0f}'.format(c.mcap) }}{% else %}—{% endif %}</span></div>
+      {% if c.curve %}
+        <div class="curve"><span style="width:{{ c.curve.pct }}%"></span></div>
+        <div class="curve-lab"><span>curve {{ '%.0f'|format(c.curve.pct) }}%</span><span>{% if c.curve.graduated %}graduated{% else %}{{ '%.0f'|format(c.curve.sol) }} / 85 SOL{% endif %}</span></div>
+      {% else %}<div class="faint">no curve yet</div>{% endif %}
+      <div class="row">
+        {% if c.score is not none %}<span class="score {{ c.score_band }}">{{ '%.0f'|format(c.score) }}</span>{% else %}<span class="faint">no score yet</span>{% endif %}
+        {% if c.gates_passed is none %}{% elif c.gates_passed %}<span class="badge ok">GATES PASS</span>{% else %}<span class="badge bad">GATE FAIL</span>{% endif %}
+      </div>
+      <div class="row"><span class="faint">In it</span>
+        {% if c.traders %}<span class="avs">{% for n in c.traders %}<span class="av" title="{{ n }}">{{ n[:1] }}</span>{% endfor %}</span>{% else %}<span class="faint">no tracked traders</span>{% endif %}
+      </div>
+    </div>
+  </a>
+{% endfor %}
+</div>
+<script>
+document.querySelectorAll(".filters .chip").forEach(function (b) {
+  b.addEventListener("click", function () {
+    document.querySelectorAll(".filters .chip").forEach(function (x) { x.classList.remove("on"); });
+    b.classList.add("on");
+    apply();
+  });
+});
+document.getElementById("q").addEventListener("input", apply);
+function apply() {
+  var mode = document.querySelector(".filters .chip.on").getAttribute("data-filter");
+  var q = (document.getElementById("q").value || "").toLowerCase();
+  document.querySelectorAll(".coin-card").forEach(function (card) {
+    var ok = true;
+    if (mode === "pass") ok = card.getAttribute("data-pass") === "1";
+    if (mode === "hi") ok = card.getAttribute("data-band") === "hi";
+    if (mode === "traders") ok = Number(card.getAttribute("data-traders")) > 0;
+    if (q && (card.getAttribute("data-text") || "").toLowerCase().indexOf(q) < 0) ok = false;
+    card.style.display = ok ? "" : "none";
+  });
+}
+</script>
+{% endblock %}

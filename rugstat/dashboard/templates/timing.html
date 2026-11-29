@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block title %}Timing Lab{% endblock %}{% block body %}
+<div class="page-head"><h1>Timing Lab</h1><p>Profitable tracked traders · each graph is its own card</p></div>
+<form class="filters" method="get" action="/timing">
+  <select name="profitable"><option value="1" {{ 'selected' if report.filters.profitable_only }}>Profitable only</option><option value="0" {{ 'selected' if not report.filters.profitable_only }}>All tracked</option></select>
+  <label class="muted">Trades / month <input name="per_month" value="{{ report.filters.min_trades_per_month }}" style="width:64px"></label>
+  <label class="muted">Min win <input name="win" value="{{ report.filters.min_win_rate }}" style="width:64px"></label>
+  <label class="muted">From <input name="start" value="{{ start }}" placeholder="YYYY-MM-DD" style="width:120px"></label>
+  <label class="muted">To <input name="end" value="{{ end }}" placeholder="YYYY-MM-DD" style="width:120px"></label>
+  <button class="btn" type="submit">Apply</button>
+  <span class="lime" style="margin-left:auto">{{ report.population.traders }} traders · {{ report.population.trades }} trades</span>
+</form>
+<div class="summary">
+  <div class="sum"><div class="lbl">Best entry window</div>
+    {% if report.summary.best_entry.insufficient %}<div class="val">Not enough data</div><div class="meta">n={{ report.summary.n }} · need {{ report.min_n }}</div>
+    {% else %}<div class="val">{{ report.summary.best_entry.label }} after launch</div>
+      <div class="meta">median exit {{ '%.1f'|format(report.summary.best_entry.median) }}x · 95% CI {{ '%.1f'|format(report.summary.best_entry.ci_lo) }}x–{{ '%.1f'|format(report.summary.best_entry.ci_hi) }}x · n={{ report.summary.best_entry.n }}</div>{% endif %}
+  </div>
+  <div class="sum"><div class="lbl">Best exit multiple</div>
+    {% if report.summary.best_exit_multiple.insufficient %}<div class="val">Not enough data</div><div class="meta">log scale, 1x to 100x+, uncapped</div>
+    {% else %}<div class="val">{{ report.summary.best_exit_multiple.label }}</div>
+      <div class="meta">middle half of that entry window · n={{ report.summary.best_exit_multiple.n }}</div>{% endif %}
+  </div>
+  <div class="sum"><div class="lbl">Best exit time</div>
+    {% if report.summary.best_exit_time.insufficient %}<div class="val">Not enough data</div><div class="meta">n={{ report.summary.best_exit_time.n }}</div>
+    {% else %}<div class="val">{{ report.summary.best_exit_time.label }}</div>
+      <div class="meta">median {{ '%.1f'|format(report.summary.best_exit_time.median) }}x · 95% CI {{ '%.1f'|format(report.summary.best_exit_time.ci_lo) }}x–{{ '%.1f'|format(report.summary.best_exit_time.ci_hi) }}x · n={{ report.summary.best_exit_time.n }}</div>{% endif %}
+  </div>
+  <div class="sum"><div class="lbl">Included</div><div class="val">{{ report.population.trades }}</div>
+    <div class="meta">{% if report.summary.insufficient %}Below {{ report.min_n }} the cards say not enough data.{% else %}Above the {{ report.filters.min_trades_per_month|int }} trades/month floor.{% endif %}</div>
+  </div>
+</div>
+{% if report.population.trades == 0 %}
+<div class="empty"><b>No trades in this filter</b>Widen the dates or lower the trades-per-month floor. Nothing here is estimated.</div>
+{% else %}
+<div class="grid-charts">
+  <section class="panel"><h2>Entry time vs exit multiple <span class="sub">y log 1x–100x+ · n={{ report.scatter_multiple.n }}</span></h2>
+    <div class="legend"><span><i class="sw" style="background:#86efac"></i>short hold</span><span><i class="sw" style="background:#fbbf24"></i>long hold / paper</span><span>size = SOL</span><span>line = binned median</span></div>
+    <svg id="scatter-multiple" class="chart"></svg></section>
+  <section class="panel"><h2>Entry time vs exit time <span class="sub">minutes after launch</span></h2>
+    <div class="legend"><span>separate card</span></div>
+    <svg id="scatter-time" class="chart"></svg></section>
+</div>
+<div class="grid-3">
+  <section class="panel"><h2>Entry delay <span class="sub">n={{ report.entry_hist.n }}</span></h2>
+    {% if report.entry_hist.insufficient %}<div class="empty"><b>Not enough data</b>n={{ report.entry_hist.n }} · need {{ report.min_n }}</div>{% endif %}
+    <svg id="entry-hist" class="chart"></svg></section>
+  <section class="panel"><h2>Entry × hold <span class="sub">color only if n≥30</span></h2><svg id="heat" class="chart"></svg></section>
+  <section class="panel"><h2>Hour of day <span class="sub">Nairobi</span></h2>
+    {% if report.hour_of_day.insufficient %}<div class="empty"><b>Not enough data</b>n={{ report.hour_of_day.n }} · need {{ report.min_n }}. No estimate shown.</div>
+    {% else %}<svg id="hour-bars" class="chart"></svg>{% endif %}
+  </section>
+</div>
+<script type="application/json" id="timing-data">{{ report|tojson }}</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}{% block body %}
+<div class="page-head"><h1>Settings</h1><p>Saved in the control table. Pause blocks new paper entries.</p>
+  <form method="post" action="/pause"><button class="btn" type="submit">Pause</button></form>
+  <form method="post" action="/resume"><button class="btn" type="submit">Resume</button></form>
+</div>
+<section class="panel pad">
+{% for k in editable %}
+<form class="row" method="post" action="/settings" style="margin-bottom:8px">
+  <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="next" value="/settings">
+  <span style="width:220px">{{ k }}</span><input name="value" value="{{ ctl[k] }}"> <button class="btn" type="submit">save</button>
+</form>
+{% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}What's where{% endblock %}{% block body %}
+<div class="page-head"><h1>What's where</h1><p>Plain map of this screen. v{{ version }}</p></div>
+<section class="panel pad help">
+  <dl>
+    <dt>Live Feed</dt><dd>New coins as the collector stores them. Each card is one mint: score (grey under 70, amber 70–84, lime 85+), whether the hard gates passed, market cap, and how full the bonding curve is (about 85 SOL to graduation). Avatars are tracked traders who have a stored trade on that coin.</dd>
+    <dt>Coin Screen</dt><dd>One mint. Candles come from our snapshots. The curve bar, holders, score breakdown, and our paper trades are whatever is already in storage. If a field was never collected, the page says so. It does not invent a number.</dd>
+    <dt>Paper P&amp;L</dt><dd>The test engine's open and closed trades for the current run, after the fee model. Pause and size live in the top bar and on Settings.</dd>
+    <dt>Timing Lab</dt><dd>When tracked traders enter and leave, measured from each coin's launch. The default filter keeps traders with positive realized PnL and more than 30 trades per month. Exit multiple is exit value divided by entry value, on a log scale from 1x past 100x. A best-window number appears only when that bin has at least 30 trades, with a bootstrap interval. Otherwise the card says not enough data.</dd>
+    <dt>Tracked Traders</dt><dd>The wallets in the tracked list. A row with no stored trades says no data yet. Open one for their history, what they still hold, and their own timing chart. Stars are pins, saved in the control table.</dd>
+    <dt>Wallets</dt><dd>Import a CSV of name,address. Addresses must be base58, 32 to 44 characters. Duplicates are skipped. New rows are appended to config/tracked_wallets.csv and profiles are rebuilt from trades already stored.</dd>
+    <dt>Stats, Weights, Live</dt><dd>Hold-time and band tables, weight versions, and the locked live trader. Live stays locked until the paper gates pass. This screen does not loosen that lock.</dd>
+  </dl>
+</section>
+{% endblock %}

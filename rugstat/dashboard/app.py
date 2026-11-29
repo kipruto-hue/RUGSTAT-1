@@ -14,14 +14,17 @@ import socket
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from rugstat import __version__
 from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
 from rugstat.common.control import SETTINGS_TYPES, Controls, coerce_setting
-from rugstat.common.time import local_iso, now_ms, tz_name
+from rugstat.common.time import local_iso, now_ms, parse_local, tz_name
+from rugstat.dashboard.data import coin_view, feed_cards, score_band, timing_for, today_pnl, trader_profile, trader_rows
+from rugstat.dashboard.wallets_io import append_wallets, parse_wallet_csv, refresh_profiles, wallets_path
 from rugstat.paper.market import latest_price
 from rugstat.scorer.scorer import RULES
 from rugstat.storage.base import open_storage
@@ -44,6 +47,7 @@ TEMPLATES.env.filters["ts"] = fmt_ts
 TEMPLATES.env.filters["short"] = short
 TEMPLATES.env.filters["n"] = lambda v, d=2: "" if v is None else (f"{v:,.{d}f}" if isinstance(v, (int, float)) else v)
 TEMPLATES.env.filters["j"] = lambda v: json.dumps(v, indent=1, default=str)
+TEMPLATES.env.filters["score"] = score_band
 
 
 def create_app(storage=None) -> FastAPI:
@@ -51,6 +55,7 @@ def create_app(storage=None) -> FastAPI:
     st = storage or open_storage("ui")
     ctl = Controls(st, ttl_s=0)
     app = FastAPI(title="RUGSTAT", version=__version__)
+    app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
     def status_files() -> dict:
         out = {}
@@ -65,24 +70,112 @@ def create_app(storage=None) -> FastAPI:
                     pass
         return out
 
-    def page(request, name, **ctx):
-        return TEMPLATES.TemplateResponse(request, name, {"tz": tz_name(), "version": __version__,
-                                                          "now": fmt_ts(now_ms()), **ctx})
+    def last_event_ms():
+        latest = 0
+        now = now_ms()
+        for table in ("snapshots", "scores", "coins"):
+            rows = st.recent(table, now - 86_400_000) if table != "coins" else st.latest_all("coins")
+            for row in rows:
+                latest = max(latest, int(row.get("ts_utc_ms") or row.get("launch_utc_ms") or 0))
+        return latest or None
+
+    def page(request, name, active="", **ctx):
+        status = status_files()
+        col = status.get("collector") or {}
+        shell = {
+            "tz": tz_name(), "version": __version__, "now": fmt_ts(now_ms()), "now_ms": now_ms(),
+            "active": active, "ctl": ctl.all(), "paused": bool(ctl.get("paused")),
+            "collector_up": col.get("age_s", 10 ** 9) < 180,
+            "last_event_ms": last_event_ms(),
+            "today": today_pnl(st, ctl.get("engine_run_id")),
+            "status": status,
+        }
+        shell.update(ctx)
+        return TEMPLATES.TemplateResponse(request, name, shell)
 
     def gate_latest():
         rows = st.latest_all("gate_status")
         return max(rows, key=lambda r: r["ts_utc_ms"]) if rows else None
 
     @app.get("/", response_class=HTMLResponse)
-    def overview(request: Request):
-        now = now_ms()
-        counts = {t: len(st.recent(t, now - 3600_000)) for t in ("snapshots", "scores", "alerts", "exit_signals", "rug_checks")}
-        counts["coins (26h)"] = len([c for c in st.latest_all("coins") if (c.get("launch_utc_ms") or 0) > now - 26 * 3600_000])
-        budget = {}
-        for r in st.recent("budget_usage", now - 26 * 3600_000):
-            budget[r["provider"]] = r
-        return page(request, "overview.html", ctl=ctl.all(), editable=EDITABLE, status=status_files(), gate=gate_latest(),
-                    counts=counts, budget=budget, need=cfg.get("grader", {}), types=SETTINGS_TYPES)
+    def feed(request: Request):
+        return page(request, "feed.html", active="feed", cards=feed_cards(st))
+
+    @app.get("/feed", response_class=HTMLResponse)
+    def feed_alias(request: Request):
+        return feed(request)
+
+    @app.get("/api/feed")
+    def api_feed():
+        return feed_cards(st)
+
+    @app.get("/timing", response_class=HTMLResponse)
+    def timing(request: Request, profitable: str = "1", per_month: float = 30, win: float = 0,
+               start: str = "", end: str = ""):
+        report = _timing(profitable, per_month, win, start, end)
+        return page(request, "timing.html", active="timing", report=report, start=start, end=end)
+
+    @app.get("/api/timing")
+    def api_timing(profitable: str = "1", per_month: float = 30, win: float = 0, start: str = "", end: str = ""):
+        return _timing(profitable, per_month, win, start, end)
+
+    def _timing(profitable, per_month, win, start, end):
+        def ms(text):
+            text = (text or "").strip()
+            if not text:
+                return None
+            if text.isdigit():
+                return int(text)
+            return parse_local(text if "T" in text else text + "T00:00:00")
+        return timing_for(st, date_from_ms=ms(start), date_to_ms=ms(end),
+                          profitable_only=str(profitable) not in ("0", "false", ""),
+                          min_trades_per_month=per_month, min_win_rate=win)
+
+    @app.get("/traders", response_class=HTMLResponse)
+    def traders(request: Request):
+        pins = ctl.get("pinned_wallets") or []
+        return page(request, "traders.html", active="traders", rows=trader_rows(st, pins))
+
+    @app.get("/traders/{wallet}", response_class=HTMLResponse)
+    def trader(request: Request, wallet: str):
+        pins = ctl.get("pinned_wallets") or []
+        prof = trader_profile(st, wallet, pins)
+        card = (prof or {}).get("card")
+        return page(request, "trader.html", active="traders", card=card, history=(prof or {}).get("history") or [],
+                    holds=(prof or {}).get("holds") or [], activity=(prof or {}).get("activity") or [],
+                    timing=(prof or {}).get("timing"))
+
+    @app.get("/api/traders")
+    def api_traders():
+        return trader_rows(st, ctl.get("pinned_wallets") or [])
+
+    @app.get("/api/traders/{wallet}")
+    def api_trader(wallet: str):
+        prof = trader_profile(st, wallet, ctl.get("pinned_wallets") or [])
+        if not prof:
+            return {"error": "not tracked"}
+        prof.pop("timing", None)
+        return prof
+
+    @app.post("/traders/pin")
+    def pin(wallet: str = Form(...), next: str = Form("/traders")):
+        cur = list(ctl.get("pinned_wallets") or [])
+        if wallet in cur:
+            cur = [w for w in cur if w != wallet]
+        else:
+            cur.append(wallet)
+        ctl.set("pinned_wallets", cur)
+        if not next.startswith("/") or next.startswith("//"):
+            next = "/traders"
+        return RedirectResponse(next, status_code=303)
+
+    @app.get("/help", response_class=HTMLResponse)
+    def help_page(request: Request):
+        return page(request, "help.html", active="help")
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        return page(request, "settings.html", active="settings", editable=EDITABLE, types=SETTINGS_TYPES)
 
     @app.get("/evaluations", response_class=HTMLResponse)
     def evaluations(request: Request, decision: str = "", hours: float = 2, passed: int = 0):
@@ -96,20 +189,14 @@ def create_app(storage=None) -> FastAPI:
         fails: dict[str, int] = {}
         for r in st.recent("scores", now_ms() - int(hours * 3600_000)):
             fails[r.get("failed_gate") or "passed"] = fails.get(r.get("failed_gate") or "passed", 0) + 1
-        return page(request, "evaluations.html", rows=rows, coins=coins, rules=RULES, decision=decision, hours=hours,
-                    fails=fails, passed=passed)
+        return page(request, "evaluations.html", active="coin", rows=rows, coins=coins, rules=RULES, decision=decision,
+                    hours=hours, fails=fails, passed=passed)
 
     @app.get("/coin/{mint}", response_class=HTMLResponse)
     def coin(request: Request, mint: str):
         now = now_ms()
-        return page(request, "coin.html", mint=mint, coin=st.get_latest("coins", {"mint": mint}),
-                    scores=list(reversed(st.recent("scores", now - 26 * 3600_000, mint=mint)))[:50],
-                    snaps=list(reversed(st.recent("snapshots", now - 26 * 3600_000, mint=mint)))[:60],
-                    rugs=list(reversed(st.recent("rug_checks", now - 26 * 3600_000, mint=mint)))[:10],
-                    events=list(reversed(st.recent("coin_events", now - 26 * 3600_000, mint=mint)))[:50],
-                    whales=st.recent("whale_trades", now - 26 * 3600_000, mint=mint),
-                    callouts=st.recent("callout_events", now - 30 * 86_400_000, mint=mint),
-                    narr=st.recent("narrative_matches", now - 26 * 3600_000, mint=mint), rules=RULES)
+        view = coin_view(st, mint)
+        return page(request, "coin.html", active="coin", **view)
 
     @app.get("/paper", response_class=HTMLResponse)
     def paper(request: Request):
@@ -133,8 +220,8 @@ def create_app(storage=None) -> FastAPI:
         summ = {"closed": len(longs), "wins": sum(1 for t in longs if (t.get("pnl_sol_after_fees") or 0) > 0),
                 "pnl": sum(t.get("pnl_sol_after_fees") or 0 for t in longs), "failed": len(failed),
                 "short_n": len(shorts), "short_wins": sum(1 for t in shorts if (t.get("pnl_sol_after_fees") or 0) > 0)}
-        return page(request, "paper.html", opens=opens, closed=longs[:200], shorts=shorts[:100], summ=summ, rid=rid,
-                    status=status_files().get("paper", {}), ctl=ctl.all())
+        return page(request, "paper.html", active="paper", opens=opens, closed=longs[:200], shorts=shorts[:100],
+                    summ=summ, rid=rid)
 
     @app.get("/wallets", response_class=HTMLResponse)
     def wallets(request: Request):
@@ -145,9 +232,8 @@ def create_app(storage=None) -> FastAPI:
                 profiles[p["wallet"]] = p
         tracked = sorted(st.latest_all("tracked_wallets"), key=lambda r: (not r.get("active"), r.get("label") or ""))
         trades = list(reversed(st.latest_all("whale_trades", since_utc_ms=now - 7 * 86_400_000)))[:200]
-        return page(request, "wallets.html", tracked=tracked, profiles=profiles, trades=trades,
-                    cands=sorted(st.latest_all("discovery_candidates"), key=lambda r: -(r.get("runners_14d") or 0))[:100],
-                    callouts=list(reversed(st.latest_all("callout_events")))[:100])
+        return page(request, "wallets.html", active="wallets", tracked=tracked, profiles=profiles, trades=trades,
+                    imported=request.query_params.get("imported"), errors=request.query_params.get("errors"))
 
     @app.get("/stats", response_class=HTMLResponse)
     def stats(request: Request):
@@ -158,9 +244,8 @@ def create_app(storage=None) -> FastAPI:
                 if k not in out or r["as_of_date"] >= out[k]["as_of_date"]:
                     out[k] = r
             return sorted(out.values(), key=lambda r: tuple(str(r.get(x)) for x in keys))
-        return page(request, "stats.html", hts=latest(st.latest_all("hold_time_stats"), ["mcap_band", "cohort"]),
-                    bands=latest(st.latest_all("band_stats"), ["mcap_band"]), gate=gate_latest(),
-                    budget=list(reversed(st.recent("budget_usage", now_ms() - 3 * 3600_000)))[:60])
+        return page(request, "stats.html", active="stats", hts=latest(st.latest_all("hold_time_stats"), ["mcap_band", "cohort"]),
+                    bands=latest(st.latest_all("band_stats"), ["mcap_band"]), gate=gate_latest())
 
     @app.get("/weights", response_class=HTMLResponse)
     def weights(request: Request):
@@ -168,13 +253,13 @@ def create_app(storage=None) -> FastAPI:
         from rugstat.scorer.scorer import Scorer
         sc = Scorer.__new__(Scorer)
         sc.cfg, sc.st, sc.ctl = cfg, st, ctl
-        return page(request, "weights.html", vers=vers, active=sc.active_version(),
+        return page(request, "weights.html", active="weights", vers=vers, weights_active=sc.active_version(),
                     default=cfg.get("default_weights", {}), rules=RULES, labels=len(st.latest_all("score_labels")),
                     need=cfg.get("grader.min_labeled_rows", 2000))
 
     # ------------------------------------------------------------ controls (control table only)
     @app.post("/settings")
-    def settings(request: Request, key: str = Form(...), value: str = Form(...)):
+    def settings(request: Request, key: str = Form(...), value: str = Form(...), next: str = Form("/")):
         if key not in EDITABLE:
             return HTMLResponse("not editable", status_code=400)
         try:
@@ -184,7 +269,9 @@ def create_app(storage=None) -> FastAPI:
         if key == "sizing_mode" and v not in ("manual", "auto"):
             return HTMLResponse("sizing_mode must be manual or auto", status_code=400)
         ctl.set(key, v)
-        return RedirectResponse("/", status_code=303)
+        if not next.startswith("/") or next.startswith("//"):
+            next = "/"
+        return RedirectResponse(next, status_code=303)
 
     @app.post("/pause")
     def pause():
@@ -222,7 +309,7 @@ def create_app(storage=None) -> FastAPI:
         from rugstat.gatekeeper.gatekeeper import live_lock
         c = ctl.all()
         ok, why = live_lock(c, gate_latest(), now_ms(), cfg)
-        return page(request, "live.html", ctl=c, ok=ok, why=why, gate=gate_latest(),
+        return page(request, "live.html", active="live", ctl=c, ok=ok, why=why, gate=gate_latest(),
                     phrase=cfg.get("live.confirm_phrase", "I ACCEPT LIVE TRADING RISK"),
                     hard_max=cfg.get("live.max_size_sol", 0.25),
                     trades=list(reversed(st.latest_all("live_trades")))[:100],
@@ -259,9 +346,30 @@ def create_app(storage=None) -> FastAPI:
         ctl.set("live_confirmed_utc_ms", now_ms())
         return RedirectResponse("/live", status_code=303)
 
+    @app.post("/wallets/import")
+    async def wallets_import(file: UploadFile | None = File(None), text: str = Form("")):
+        raw = text or ""
+        if file is not None and file.filename:
+            raw = (await file.read()).decode("utf-8", errors="replace")
+        rows, errors = parse_wallet_csv(raw)
+        result = append_wallets(wallets_path(), rows)
+        from rugstat.storage.csv_backend import CsvStorage
+
+        prof = CsvStorage("profiler", st.root, getattr(st, "fsync_interval_s", 1.0)) if isinstance(st, CsvStorage) else open_storage("profiler")
+        refresh_profiles(prof, result["added"])
+        return RedirectResponse(f"/wallets?imported={len(result['added'])}&errors={len(errors)}", status_code=303)
+
     @app.get("/api/status")
     def api_status():
-        return {"status": status_files(), "control": ctl.all(), "gate": gate_latest()}
+        return {"status": status_files(), "control": ctl.all(), "gate": gate_latest(), "version": __version__}
+
+    @app.get("/api/coin/{mint}")
+    def api_coin(mint: str):
+        view = coin_view(st, mint)
+        view["candles"] = view["candles"]
+        return {"mint": mint, "coin": view["coin"], "curve": view["curve"], "mcap": view["mcap"],
+                "holders": view["holders"], "traders": view["traders"], "candles": view["candles"],
+                "latest_score": view["latest_score"]}
 
     return app
 

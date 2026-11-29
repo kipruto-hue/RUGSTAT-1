@@ -1,18 +1,66 @@
-{% extends "base.html" %}{% block refresh %}{% endblock %}{% block body %}
-<h2>{{coin.name if coin else ''}} ({{coin.ticker if coin else ''}}) — {{mint}}</h2>
-<a href="https://dexscreener.com/solana/{{mint}}" target="_blank">DexScreener</a> · <a href="https://rugcheck.xyz/tokens/{{mint}}" target="_blank">RugCheck</a>
-<pre>{{coin|j}}</pre>
-<h2>Why acted / why skipped (scores)</h2>
-<table><tr><th>Time</th><th>Gates</th><th>Score</th><th>Decision</th>{% for r in rules %}<th>{{r}}</th>{% endfor %}<th>Gate detail / inputs</th></tr>
-{% for s in scores %}<tr><td>{{s.ts_utc_ms|ts}}</td><td class="{{'ok' if s.gates_passed else 'bad'}}">{{'pass' if s.gates_passed else s.failed_gate}}</td><td>{{s.total_score|n(1)}}</td><td>{{s.decision}}</td>
-{% for r in rules %}<td>{{s[r]|n(2)}}</td>{% endfor %}<td><details><summary>show</summary><pre>{{s.gate_detail|j}}
-{{s.inputs|j}}</pre></details></td></tr>{% endfor %}</table>
-<h2>Snapshots</h2><table><tr><th>Time</th><th>Source</th><th>Price SOL</th><th>Mcap $</th><th>Liq $</th><th>Curve SOL</th><th>Buys/Sells 5m</th><th>Vol 5m $</th><th>Δ5m %</th></tr>
-{% for s in snaps %}<tr><td>{{s.ts_utc_ms|ts}}</td><td>{{s.source}}</td><td>{{'%.3g'|format(s.price_sol) if s.price_sol else ''}}</td><td>{{s.market_cap_usd|n(0)}}</td><td>{{s.liquidity_usd|n(0)}}</td><td>{{s.curve_real_sol|n(2)}}</td><td>{{s.buy_count_5m or ''}}/{{s.sell_count_5m or ''}}</td><td>{{s.volume_usd_5m|n(0)}}</td><td>{{s.price_change_5m_pct|n(1)}}</td></tr>{% endfor %}</table>
-<h2>Rug checks</h2><table><tr><th>Time</th><th>Source</th><th>Danger</th><th>Top1 %</th><th>Top10 %</th><th>Cluster %</th><th>Risks</th></tr>
-{% for r in rugs %}<tr><td>{{r.ts_utc_ms|ts}}</td><td>{{r.source}}</td><td>{{r.danger}}</td><td>{{r.top_1_holder_pct|n(1)}}</td><td>{{r.top_10_holder_pct|n(1)}}</td><td>{{r.max_cluster_pct|n(1)}}</td><td>{% for x in (r.risks or []) %}{{x.name}} ({{x.level}}); {% endfor %}</td></tr>{% endfor %}</table>
-<h2>Events</h2><table>{% for e in events %}<tr><td>{{e.ts_utc_ms|ts}}</td><td>{{e.kind}}</td><td>{{e.pct_of_holding|n(1)}}</td><td><code>{{e.detail|tojson}}</code></td></tr>{% endfor %}</table>
-<h2>Tracked-wallet trades</h2><table>{% for t in whales %}<tr><td>{{t.block_utc_ms|ts}}</td><td>{{t.wallet|short}}</td><td>{{t.side}}</td><td>{{t.sol_amount|n(3)}} SOL</td><td>{{t.mcap_at_trade_usd|n(0)}}</td></tr>{% endfor %}</table>
-<h2>Callouts</h2><table>{% for c in callouts %}<tr><td>{{c.posted_utc_ms|ts}}</td><td>{{c.poster_wallet|short}} {{c.poster_x_handle or ''}}</td><td>{{c.text}}</td><td>trade Δ {{c.trade_delta_s}}</td></tr>{% endfor %}</table>
-<h2>Narrative matches</h2><table>{% for n in narr %}<tr><td>{{n.keyword}}</td><td>{{n.source}}</td><td>{{n.time_delta_s}} s</td></tr>{% endfor %}</table>
+{% extends "base.html" %}{% block title %}{{ (coin.ticker if coin else mint) }}{% endblock %}{% block body %}
+{% if not coin and not scores %}
+<div class="empty"><b>No data for this mint</b>{{ mint }} is not in storage yet.</div>
+{% else %}
+<div class="grid-2">
+  <section class="panel">
+    <h2>{{ (coin.ticker if coin else mint) }} price <span class="sub">snapshot candles</span></h2>
+    {% if candles %}
+      <svg id="price-chart" class="chart"></svg>
+      <script type="application/json" id="candle-data">{{ candles|tojson }}</script>
+    {% else %}<div class="empty"><b>No price data yet</b>Snapshots have not been stored for this coin.</div>{% endif %}
+    {% if paper %}
+    <div class="pad faint">Paper on this coin:
+      {% for t in paper %}{{ t.status }} {{ t.side }} {% if t.pnl_pct_after_fees is not none %}{{ '%+.0f'|format(t.pnl_pct_after_fees) }}%{% endif %} · {% endfor %}
+    </div>{% endif %}
+  </section>
+  <section class="panel pad">
+    <div class="id-head">
+      <div class="id-img">{{ ((coin.ticker if coin else mint) or '?')[:1] }}</div>
+      <div style="flex:1">
+        <div class="row"><span class="ticker">{{ coin.ticker if coin else mint[:6] }}</span>
+          {% if latest_score %}<span class="score {{ latest_score.total_score|score }}">{{ '%.0f'|format(latest_score.total_score or 0) }}</span>{% endif %}
+        </div>
+        <div class="muted">{{ coin.name if coin else '' }}</div>
+      </div>
+    </div>
+    <div class="mono faint" style="margin-top:6px">{{ mint }} <button class="copy" type="button" data-copy="{{ mint }}">copy</button></div>
+    <div class="kvs" style="margin-top:8px">
+      <div><span>Mcap</span><b class="lime">{% if mcap is not none %}${{ '{:,.0f}'.format(mcap) }}{% else %}—{% endif %}</b></div>
+      <div><span>Holders</span><b>{% if rug and rug.total_holders %}{{ rug.total_holders }}{% else %}—{% endif %}</b></div>
+    </div>
+    {% if curve %}
+      <div class="curve" style="margin-top:8px"><span style="width:{{ curve.pct }}%"></span></div>
+      <div class="curve-lab"><span>Curve {{ '%.0f'|format(curve.sol) }} / 85 SOL</span><span>{{ '%.0f'|format(curve.pct) }}%</span></div>
+    {% else %}<p class="faint">No bonding-curve snapshot yet.</p>{% endif %}
+    <p style="margin-top:8px"><a class="btn" href="https://pump.fun/coin/{{ mint }}" target="_blank" rel="noopener">Open external market</a></p>
+    <p class="faint">No image or socials stored. Metadata is not fetched from the web.</p>
+    <h2 style="padding-left:0">Top holders</h2>
+    {% if not holders %}<p class="faint">No holder list yet.</p>{% endif %}
+    {% for h in holders %}
+      <div class="holder"><span class="mono">{{ h.owner[:4] }}…{{ h.owner[-4:] }}{% if h.dev %}<span class="dev">DEV</span>{% endif %}</span>
+        <div class="curve"><span style="width:{{ [h.pct * 4, 100]|min }}%"></span></div><span class="mono">{{ '%.1f'|format(h.pct) }}%</span></div>
+    {% endfor %}
+  </section>
+</div>
+<section class="panel pad">
+  <div class="row"><b>Score {% if latest_score %}{{ '%.0f'|format(latest_score.total_score or 0) }}{% else %}—{% endif %}</b>
+    {% if latest_score %}{% if latest_score.gates_passed %}<span class="badge ok">GATES PASS</span>{% else %}<span class="badge bad">{{ latest_score.failed_gate or 'GATE FAIL' }}</span>{% endif %}{% else %}<span class="faint">no score yet</span>{% endif %}
+  </div>
+  {% if not latest_score %}<p class="faint">The scorer has not written a score for this coin.</p>{% else %}
+  {% for r in rules %}
+    {% set v = latest_score[r] or 0 %}
+    <div class="rule"><span>{{ r.replace('_', ' ') }}</span><div class="curve"><span style="width:{{ v * 100 }}%"></span></div><span class="mono">{{ '%.2f'|format(v) }}</span></div>
+  {% endfor %}
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>Tracked here {% if traders %}<span class="avs">{% for t in traders %}<span class="av" title="{{ t.label }}">{{ t.label[:1] }}</span>{% endfor %}</span>{% else %}<span class="sub">none yet</span>{% endif %}</h2>
+  {% if not whales %}<div class="empty">No buys or sells stored for this coin.</div>
+  {% else %}
+  <table><thead><tr><th>When</th><th>Side</th><th class="right">SOL</th><th>Wallet</th></tr></thead><tbody>
+  {% for t in whales[-12:] %}<tr><td class="faint" data-ms="{{ t.block_utc_ms or t.ts_utc_ms }}"></td><td class="{{ 'lime' if t.side=='buy' else 'red' }}">{{ t.side }}</td><td class="mono right">{{ t.sol_amount }}</td><td class="mono">{{ (t.wallet or '')[:4] }}…</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

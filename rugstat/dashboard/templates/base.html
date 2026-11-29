@@ -1,14 +1,53 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>RUGSTAT</title>
-{% block refresh %}<meta http-equiv="refresh" content="15">{% endblock %}
-<style>
-body{font:13px/1.4 system-ui,Segoe UI,Arial,sans-serif;margin:0;color:#111;background:#fff}
-nav{background:#111;color:#fff;padding:6px 12px}nav a{color:#fff;margin-right:14px;text-decoration:none}
-main{padding:10px 14px}table{border-collapse:collapse;margin:6px 0 14px}td,th{border:1px solid #ccc;padding:2px 6px;text-align:left;vertical-align:top}
-th{background:#f2f2f2}.ok{color:#070}.bad{color:#b00}.muted{color:#777}h2{font-size:15px;margin:14px 0 4px}
-form.inline{display:inline}pre{background:#f7f7f7;padding:6px;max-height:300px;overflow:auto;font-size:11px}
-.box{border:1px solid #ccc;padding:6px 10px;margin:6px 0;display:inline-block;vertical-align:top;margin-right:10px}
-</style></head><body>
-<nav><b>RUGSTAT {{version}}</b> &nbsp; <a href="/">Overview</a><a href="/evaluations">Evaluations</a><a href="/paper">Paper trades</a><a href="/wallets">Wallets &amp; callouts</a><a href="/stats">Hold-time / bands</a><a href="/weights">Weights</a><a href="/live">Live (locked)</a>
-<span class="muted" style="float:right">{{now}} ({{tz}})</span></nav>
-<main>{% block body %}{% endblock %}</main></body></html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RUGSTAT · {% block title %}{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head><body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark">R</div><div><b>RUGSTAT</b><span>Paper terminal</span></div></div>
+    <nav class="nav">
+      <div class="nav-label">Watch</div>
+      <a class="{{ 'active' if active=='feed' }}" href="/">Live Feed</a>
+      <a class="{{ 'active' if active=='coin' }}" href="/evaluations">Coin Screen</a>
+      <a class="{{ 'active' if active=='paper' }}" href="/paper">Paper P&amp;L</a>
+      <div class="nav-label">Research</div>
+      <a class="{{ 'active' if active=='timing' }}" href="/timing">Timing Lab</a>
+      <a class="{{ 'active' if active=='traders' }}" href="/traders">Tracked Traders</a>
+      <a class="{{ 'active' if active=='wallets' }}" href="/wallets">Wallets</a>
+      <a class="{{ 'active' if active=='stats' }}" href="/stats">Stats</a>
+      <a class="{{ 'active' if active=='weights' }}" href="/weights">Weights</a>
+      <div class="nav-label">System</div>
+      <a class="{{ 'active' if active=='settings' }}" href="/settings">Settings</a>
+      <a class="{{ 'active' if active=='live' }}" href="/live">Live <span class="lock">LOCK</span></a>
+      <a class="{{ 'active' if active=='help' }}" href="/help">What's where</a>
+    </nav>
+    <div class="side-foot">v{{ version }}<br>127.0.0.1:8790<br>{{ tz }}</div>
+  </aside>
+  <div class="maincol">
+    <header class="top">
+      <button class="chip menu" id="menu" type="button">Menu</button>
+      <div class="stat"><span class="dot {{ '' if collector_up else 'down' }}"></span> Collector {{ 'up' if collector_up else 'down' }}</div>
+      <div class="stat">Last event {% if last_event_ms %}<b class="mono" data-ms="{{ last_event_ms }}"></b>{% else %}<b class="faint">none yet</b>{% endif %}</div>
+      {% if paused %}<span class="pill pause">PAUSED</span>{% else %}<span class="pill">RUNNING</span>{% endif %}
+      <div class="stat">Today paper {% if today.n %}<span class="pnl {{ 'neg' if today.pnl < 0 else '' }}">{{ '%+.2f'|format(today.pnl) }} SOL</span>{% else %}<span class="faint">no closes</span>{% endif %}</div>
+      <form class="ctrl" method="post" action="/settings">
+        <input type="hidden" name="key" value="paper_size_sol">
+        <input type="hidden" name="next" value="{{ request.url.path }}">
+        Size SOL <input name="value" value="{{ ctl.paper_size_sol }}">
+      </form>
+      <form class="ctrl" method="post" action="/settings">
+        <input type="hidden" name="key" value="daily_loss_limit_pct">
+        <input type="hidden" name="next" value="{{ request.url.path }}">
+        Daily loss % <input name="value" value="{{ ctl.daily_loss_limit_pct }}">
+      </form>
+      <div class="spacer"></div>
+      <span class="ver">v{{ version }}</span>
+      <div class="clock">{{ tz }}</div>
+    </header>
+    <main>{% block body %}{% endblock %}</main>
+  </div>
+</div>
+<script src="/static/app.js"></script>
+</body></html>

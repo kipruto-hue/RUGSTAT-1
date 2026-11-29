@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}{{ card.label or 'Trader' }}{% endblock %}{% block body %}
+{% if not card %}
+<div class="empty"><b>Trader not found</b>That address is not in the tracked list.</div>
+{% else %}
+<div class="page-head"><h1>{{ card.label or card.wallet[:4] }}</h1><p class="mono">{{ card.wallet }} <button class="copy" type="button" data-copy="{{ card.wallet }}">copy</button>
+  <a class="lime" href="https://solscan.io/account/{{ card.wallet }}" target="_blank" rel="noopener">solscan</a></p></div>
+<div class="row" style="margin-bottom:10px">
+  <span class="cat {{ card.category_key }}">{{ card.category }}</span>
+  <form method="post" action="/traders/pin"><input type="hidden" name="wallet" value="{{ card.wallet }}"><input type="hidden" name="next" value="/traders/{{ card.wallet }}">
+    <button class="btn" type="submit">{{ 'Unpin' if card.pinned else 'Pin' }}</button></form>
+</div>
+{% if not card.has_data %}
+<div class="empty"><b>No data yet</b>No trades for this wallet are in storage. The profiler backfill has to run first.</div>
+{% else %}
+<div class="stats" style="margin-bottom:12px">
+  <div class="statbox"><span>Win rate</span><b>{% if card.win_rate is not none %}{{ '%.0f'|format(card.win_rate * 100) }}%{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Avg ROI</span><b>{% if card.avg_roi is not none %}{{ '%.2f'|format(card.avg_roi) }}{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Median ROI</span><b>{% if card.median_roi is not none %}{{ '%.2f'|format(card.median_roi) }}{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Trades</span><b>{{ card.n_trades }}</b></div>
+  <div class="statbox"><span>Entry delay</span><b>{% if card.avg_entry_delay_s is not none %}{{ '%.1f'|format(card.avg_entry_delay_s / 60) }}m{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Avg hold</span><b>{% if card.avg_hold_s is not none %}{{ '%.0f'|format(card.avg_hold_s / 60) }}m{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Realized</span><b class="{{ 'lime' if (card.realized_pnl_sol or 0) >= 0 else 'red' }}">{% if card.realized_pnl_sol is not none %}{{ '%+.2f'|format(card.realized_pnl_sol) }} SOL{% else %}—{% endif %}</b></div>
+  <div class="statbox"><span>Last active</span><b>{% if card.last_active_ms %}<span data-ms="{{ card.last_active_ms }}"></span>{% else %}—{% endif %}</b></div>
+</div>
+<div class="grid-2">
+  <section class="panel">
+    <h2>Trade history</h2>
+    {% if not history %}<div class="empty">No closed round-trips yet.</div>{% else %}
+    <table><thead><tr><th>Coin</th><th>Entry</th><th>Entry mcap</th><th>Exit</th><th>Return</th></tr></thead><tbody>
+    {% for h in history %}<tr>
+      <td><a href="/coin/{{ h.mint }}">{{ h.ticker }}</a></td>
+      <td class="faint" data-ms="{{ h.entry_ms }}"></td>
+      <td class="mono">{% if h.entry_mcap %}${{ '{:,.0f}'.format(h.entry_mcap) }}{% else %}—{% endif %}</td>
+      <td class="faint" data-ms="{{ h.exit_ms or '' }}"></td>
+      <td class="{{ 'lime' if (h.return or 0) > 0 else 'red' }}">{% if h.return is not none %}{{ '%+.0f'|format(h.return * 100) }}%{% else %}—{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody></table>{% endif %}
+  </section>
+  <section class="panel pad">
+    <h2 style="padding-left:0">Holds now</h2>
+    {% if not holds %}<p class="faint">No open token balance in stored trades.</p>{% endif %}
+    {% for h in holds %}<div><a href="/coin/{{ h.mint }}">{{ h.ticker }}</a></div>{% endfor %}
+    <h2 style="padding-left:0">Newest</h2>
+    {% for t in activity[:6] %}<div class="{{ 'lime' if t.side=='buy' else 'red' }}">{{ t.side }} {{ t.mint[:4] }}… {{ t.sol_amount }} SOL <span class="faint" data-ms="{{ t.block_utc_ms or t.ts_utc_ms }}"></span></div>{% endfor %}
+  </section>
+</div>
+<section class="panel">
+  <h2>Entry vs exit multiple <span class="sub">this wallet · log scale · {% if timing.summary.insufficient %}not enough data (n={{ timing.summary.n }}){% else %}n={{ timing.summary.n }}{% endif %}</span></h2>
+  <svg id="scatter-multiple" class="chart"></svg>
+  <script type="application/json" id="timing-data">{{ timing|tojson }}</script>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

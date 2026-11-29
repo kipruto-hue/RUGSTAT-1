@@ -1,12 +1,11 @@
-{% extends "base.html" %}{% block refresh %}{% endblock %}{% block body %}
-<p>Active weights: <b>{{active}}</b> · labeled rows: {{labels}} (refit needs {{need}})</p>
-<table><tr><th>Version</th><th>Source</th>{% for r in rules %}<th>{{r}}</th>{% endfor %}<th>Replay new vs current</th><th>AUC</th><th></th></tr>
-<tr><td>w-0001</td><td>spec</td>{% for r in rules %}<td>{{default.weights[r]}}</td>{% endfor %}<td></td><td></td>
-<td><form method="post" action="/weights/approve"><input type="hidden" name="version" value="w-0001"><button>activate</button></form></td></tr>
-{% for v in vers %}{% set w = v.weights.weights if v.weights and v.weights.weights else v.weights %}<tr><td>{{v.version}}</td><td>{{v.source}}</td>
-{% for r in rules %}<td>{{w[r]|n(1)}}</td>{% endfor %}
-<td>{% if v.metrics %}{{v.metrics.replay_new.pnl_units|n(2)}} / {{v.metrics.replay_current.pnl_units|n(2)}} {{'(better)' if v.metrics.beats_current}}{% endif %}</td><td>{{v.metrics.auc_test|n(3) if v.metrics}}</td>
-<td><form method="post" action="/weights/approve"><input type="hidden" name="version" value="{{v.version}}"><button>approve &amp; activate</button></form></td></tr>
-{% if v.metrics %}<tr><td colspan="12"><details><summary>tree + coefficients</summary><pre>{{v.metrics.tree}}
-{{v.metrics.coefs|j}}</pre></details></td></tr>{% endif %}{% endfor %}</table>
+{% extends "base.html" %}{% block title %}Weights{% endblock %}{% block body %}
+<div class="page-head"><h1>Weights</h1><p>Active {{ weights_active }} · labeled rows {{ labels }} (refit needs {{ need }})</p></div>
+<section class="panel"><table><thead><tr><th>Version</th><th>Source</th>{% for r in rules %}<th>{{ r }}</th>{% endfor %}<th></th></tr></thead>
+<tbody>
+<tr><td>w-0001</td><td>spec</td>{% for r in rules %}<td>{{ default.weights[r] }}</td>{% endfor %}
+<td><form method="post" action="/weights/approve"><input type="hidden" name="version" value="w-0001"><button class="btn" type="submit">activate</button></form></td></tr>
+{% for v in vers %}{% set w = v.weights.weights if v.weights and v.weights.weights else v.weights %}
+<tr><td>{{ v.version }}</td><td>{{ v.source }}</td>{% for r in rules %}<td>{{ w[r] }}</td>{% endfor %}
+<td><form method="post" action="/weights/approve"><input type="hidden" name="version" value="{{ v.version }}"><button class="btn" type="submit">approve</button></form></td></tr>
+{% endfor %}</tbody></table></section>
 {% endblock %}

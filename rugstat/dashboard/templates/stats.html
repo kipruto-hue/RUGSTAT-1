@@ -1,9 +1,13 @@
-{% extends "base.html" %}{% block body %}
-<h2>Hold-time stats by mcap band</h2><table><tr><th>Band</th><th>Cohort</th><th>n</th><th>p25</th><th>p50</th><th>p75</th><th>p90</th><th>Rug p25</th><th>Exit window s</th><th>As of</th></tr>
-{% for r in hts %}<tr><td>{{r.mcap_band}}</td><td>{{r.cohort}}</td><td>{{r.n}}</td><td>{{r.p25_s or ''}}</td><td>{{r.p50_s or ''}}</td><td>{{r.p75_s or ''}}</td><td>{{r.p90_s or ''}}</td><td>{{r.time_to_rug_p25_s or ''}}</td><td>{{r.exit_window_s or ''}}</td><td>{{r.as_of_date}}</td></tr>{% endfor %}</table>
-<p class="muted">exit_window = clamp(min(whale winners p50, 0.8 × rug p25), 120, 3600); 1200 s until both cohorts have n ≥ 30.</p>
-<h2>Band performance (paper)</h2><table><tr><th>Band</th><th>n</th><th>Win rate</th><th>Avg PnL % after fees</th><th>Enabled</th></tr>
-{% for b in bands %}<tr><td>{{b.mcap_band}}</td><td>{{b.n}}</td><td>{{b.win_rate|n(2)}}</td><td>{{b.avg_pnl_pct_after_fees|n(1)}}</td><td>{{b.enabled}}</td></tr>{% endfor %}</table>
-<h2>Gate status detail</h2><pre>{{gate|j}}</pre>
-<h2>Budget usage log</h2><table>{% for b in budget %}<tr><td>{{b.ts_utc_ms|ts}}</td><td>{{b.provider}}</td><td>{{b.requests}}</td><td>{{b.errors}}</td><td>{{b.rate_limited}}</td></tr>{% endfor %}</table>
+{% extends "base.html" %}{% block title %}Stats{% endblock %}{% block body %}
+<div class="page-head"><h1>Stats</h1><p>Hold-time and band tables written by the grader.</p></div>
+<section class="panel"><h2>Hold time</h2>
+{% if not hts %}<div class="empty">No hold-time stats yet.</div>{% else %}
+<table><thead><tr><th>Band</th><th>Cohort</th><th>n</th><th>p50 s</th><th>As of</th></tr></thead><tbody>
+{% for r in hts %}<tr><td>{{ r.mcap_band }}</td><td>{{ r.cohort }}</td><td>{{ r.n }}</td><td>{{ r.p50_s or '' }}</td><td>{{ r.as_of_date }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}</section>
+<section class="panel"><h2>Bands</h2>
+{% if not bands %}<div class="empty">No band stats yet.</div>{% else %}
+<table><thead><tr><th>Band</th><th>n</th><th>Win</th><th>Avg PnL %</th></tr></thead><tbody>
+{% for b in bands %}<tr><td>{{ b.mcap_band }}</td><td>{{ b.n }}</td><td>{{ b.win_rate }}</td><td>{{ b.avg_pnl_pct_after_fees }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}</section>
 {% endblock %}

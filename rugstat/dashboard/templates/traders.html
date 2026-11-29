@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block title %}Tracked Traders{% endblock %}{% block body %}
+<div class="page-head"><h1>Tracked Traders</h1><p>{{ rows|length }} monitored</p></div>
+<div class="filters">
+  <input id="tq" placeholder="Search name or address">
+  <select id="tcat"><option value="">All categories</option><option>Large Whale</option><option>Medium Ultra-Sniper</option><option>Other</option></select>
+  <button class="chip" type="button" id="tpinned">Pinned</button>
+</div>
+{% if not rows %}<div class="empty"><b>No tracked traders yet</b>Import a name,address CSV on the Wallets page.</div>{% endif %}
+<section class="panel">
+{% for r in rows %}
+  <a class="trow" href="/traders/{{ r.wallet }}" data-text="{{ r.label }} {{ r.wallet }}" data-cat="{{ r.category }}" data-pin="{{ 1 if r.pinned else 0 }}">
+    <form method="post" action="/traders/pin" onclick="event.stopPropagation();">
+      <input type="hidden" name="wallet" value="{{ r.wallet }}"><input type="hidden" name="next" value="/traders">
+      <button class="star {{ '' if r.pinned else 'off' }}" type="submit">★</button>
+    </form>
+    <div><b>{{ r.label or r.wallet[:4] }}</b> <span class="cat {{ r.category_key }}">{{ r.category }}</span>
+      <div class="faint mono">{{ r.wallet[:4] }}…{{ r.wallet[-4:] }} · {{ r.n_trades }} trades {% if r.last_active_ms %}· <span data-ms="{{ r.last_active_ms }}"></span>{% endif %}</div>
+    </div>
+    <div style="text-align:right">
+      {% if not r.has_data %}<span class="faint">no data yet</span>
+      {% else %}<div class="mono {{ 'lime' if (r.realized_pnl_sol or 0) >= 0 else 'red' }}">{% if r.realized_pnl_sol is not none %}{{ '%+.1f'|format(r.realized_pnl_sol) }}{% else %}—{% endif %}</div>
+        {% if r.spark|length > 1 %}{% set lo = r.spark|min %}{% set hi = r.spark|max %}{% set span = (hi - lo) or 1 %}
+        <svg width="84" height="20" viewBox="0 0 84 20"><polyline fill="none" stroke="{{ '#86efac' if r.spark[-1] >= 0 else '#fb7185' }}" stroke-width="1.4" points="{% for v in r.spark %}{{ 4 + loop.index0 * 5 }},{{ 16 - ((v - lo) / span * 12) }} {% endfor %}"/></svg>
+        {% endif %}
+      {% endif %}
+    </div>
+  </a>
+{% endfor %}
+</section>
+<script>
+function filt() {
+  var q = (document.getElementById("tq").value || "").toLowerCase();
+  var cat = document.getElementById("tcat").value;
+  var pin = document.getElementById("tpinned").classList.contains("on");
+  document.querySelectorAll(".trow").forEach(function (row) {
+    var ok = true;
+    if (q && (row.getAttribute("data-text") || "").toLowerCase().indexOf(q) < 0) ok = false;
+    if (cat && row.getAttribute("data-cat") !== cat) ok = false;
+    if (pin && row.getAttribute("data-pin") !== "1") ok = false;
+    row.style.display = ok ? "" : "none";
+  });
+}
+document.getElementById("tq").addEventListener("input", filt);
+document.getElementById("tcat").addEventListener("change", filt);
+document.getElementById("tpinned").addEventListener("click", function () { this.classList.toggle("on"); filt(); });
+</script>
+{% endblock %}
