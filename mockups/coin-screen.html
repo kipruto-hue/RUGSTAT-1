@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>RUGSTAT — Coin Screen</title>
+<link rel="stylesheet" href="terminal.css">
+</head><body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark">R</div><div><b>RUGSTAT</b><span>Paper terminal</span></div></div>
+    <nav class="nav"><div class="nav-label">Watch</div><a class="" href="live-feed.html">Live Feed</a><a class="active" href="coin-screen.html">Coin Screen</a><a class="" href="paper.html">Paper P&L</a><div class="nav-label">Research</div><a class="" href="timing-lab.html">Timing Lab</a><a class="" href="tracked-traders.html">Tracked Traders</a><a class="" href="#">Wallets</a><a class="" href="#">Stats</a><a class="" href="#">Weights</a><div class="nav-label">System</div><a class="" href="#">Settings</a><a class="" href="#">Live<span class="lock">LOCK</span></a></nav>
+    <div class="side-foot">127.0.0.1:8790<br>Africa/Nairobi</div>
+  </aside>
+  <header class="top">
+    <div class="stat"><span class="dot"></span> Collector up</div>
+    <div class="stat">Last event <b class="mono" style="color:#f5f5f5">2m ago</b></div>
+    <span class="pill">RUNNING</span>
+    <div class="stat">Today paper <span class="pnl">+4.18 SOL</span></div>
+    <div class="ctrl">Size SOL <input value="0.14" readonly></div>
+    <div class="ctrl">Daily loss <input value="20%" readonly></div>
+    <div class="spacer"></div>
+    <div class="clock">29 Nov 18:04</div>
+  </header>
+  <div class="sample"><b>SAMPLE</b> Mockup figures only. Not live, and not a fit to real trades.</div>
+  <main class="main">
+    <div class="coin-layout">
+      <section class="panel" style="display:flex;flex-direction:column;min-height:0">
+        <h2>ORBIT price <span class="sub">snapshot candles · paper in / out</span><i class="expand"></i></h2>
+        <div class="chart-wrap"><svg class="chart" viewBox="0 0 760 280" preserveAspectRatio="none"><rect width="760" height="280" fill="#0e0e0e"/><line x1="0" y1="16.0" x2="760" y2="16.0" stroke="#222" stroke-width="1"/><line x1="0" y1="98.7" x2="760" y2="98.7" stroke="#222" stroke-width="1"/><line x1="0" y1="181.3" x2="760" y2="181.3" stroke="#222" stroke-width="1"/><line x1="0" y1="264.0" x2="760" y2="264.0" stroke="#222" stroke-width="1"/><line x1="20.8" y1="253.2" x2="20.8" y2="264.0" stroke="#86efac" stroke-width="1.2"/><rect x="15.9" y="256.8" width="9.8" height="5.1" fill="#86efac" rx="1"/><line x1="38.3" y1="242.0" x2="38.3" y2="257.2" stroke="#86efac" stroke-width="1.2"/><rect x="33.4" y="246.4" width="9.8" height="10.5" fill="#86efac" rx="1"/><line x1="55.8" y1="238.3" x2="55.8" y2="247.9" stroke="#86efac" stroke-width="1.2"/><rect x="50.9" y="244.2" width="9.8" height="2.2" fill="#86efac" rx="1"/><line x1="73.3" y1="231.4" x2="73.3" y2="247.0" stroke="#86efac" stroke-width="1.2"/><rect x="68.4" y="238.6" width="9.8" height="5.6" fill="#86efac" rx="1"/><line x1="90.9" y1="219.8" x2="90.9" y2="242.6" stroke="#86efac" stroke-width="1.2"/><rect x="86.0" y="223.5" width="9.8" height="15.1" fill="#86efac" rx="1"/><line x1="108.4" y1="213.7" x2="108.4" y2="229.3" stroke="#86efac" stroke-width="1.2"/><rect x="103.5" y="218.8" width="9.8" height="4.7" fill="#86efac" rx="1"/><line x1="125.9" y1="201.4" x2="125.9" y2="223.4" stroke="#86efac" stroke-width="1.2"/><rect x="121.0" y="207.6" width="9.8" height="11.2" fill="#86efac" rx="1"/><line x1="143.4" y1="197.6" x2="143.4" y2="211.8" stroke="#86efac" stroke-width="1.2"/><rect x="138.5" y="204.1" width="9.8" height="3.5" fill="#86efac" rx="1"/><line x1="161.0" y1="195.9" x2="161.0" y2="210.3" stroke="#86efac" stroke-width="1.2"/><rect x="156.0" y="196.2" width="9.8" height="7.9" fill="#86efac" rx="1"/><line x1="178.5" y1="178.3" x2="178.5" y2="202.8" stroke="#86efac" stroke-width="1.2"/><rect x="173.6" y="184.8" width="9.8" height="11.4" fill="#86efac" rx="1"/><line x1="196.0" y1="159.3" x2="196.0" y2="187.9" stroke="#86efac" stroke-width="1.2"/><rect x="191.1" y="168.2" width="9.8" height="16.6" fill="#86efac" rx="1"/><line x1="213.5" y1="144.1" x2="213.5" y2="176.0" stroke="#86efac" stroke-width="1.2"/><rect x="208.6" y="148.8" width="9.8" height="19.5" fill="#86efac" rx="1"/><line x1="231.0" y1="125.1" x2="231.0" y2="150.0" stroke="#86efac" stroke-width="1.2"/><rect x="226.1" y="126.2" width="9.8" height="22.6" fill="#86efac" rx="1"/><line x1="248.6" y1="106.7" x2="248.6" y2="130.4" stroke="#86efac" stroke-width="1.2"/><rect x="243.7" y="117.8" width="9.8" height="8.4" fill="#86efac" rx="1"/><line x1="266.1" y1="95.4" x2="266.1" y2="122.8" stroke="#86efac" stroke-width="1.2"/><rect x="261.2" y="99.1" width="9.8" height="18.7" fill="#86efac" rx="1"/><line x1="283.6" y1="81.1" x2="283.6" y2="105.2" stroke="#86efac" stroke-width="1.2"/><rect x="278.7" y="85.6" width="9.8" height="13.5" fill="#86efac" rx="1"/><line x1="301.1" y1="74.2" x2="301.1" y2="96.9" stroke="#fb7185" stroke-width="1.2"/><rect x="296.2" y="85.6" width="9.8" height="4.0" fill="#fb7185" rx="1"/><line x1="318.7" y1="73.5" x2="318.7" y2="100.2" stroke="#86efac" stroke-width="1.2"/><rect x="313.8" y="84.4" width="9.8" height="5.2" fill="#86efac" rx="1"/><line x1="336.2" y1="82.3" x2="336.2" y2="95.3" stroke="#fb7185" stroke-width="1.2"/><rect x="331.3" y="84.4" width="9.8" height="1.7" fill="#fb7185" rx="1"/><line x1="353.7" y1="68.2" x2="353.7" y2="92.2" stroke="#86efac" stroke-width="1.2"/><rect x="348.8" y="79.8" width="9.8" height="6.2" fill="#86efac" rx="1"/><line x1="371.2" y1="77.1" x2="371.2" y2="89.5" stroke="#fb7185" stroke-width="1.2"/><rect x="366.3" y="79.8" width="9.8" height="1.5" fill="#fb7185" rx="1"/><line x1="388.8" y1="76.7" x2="388.8" y2="85.4" stroke="#fb7185" stroke-width="1.2"/><rect x="383.9" y="80.3" width="9.8" height="4.4" fill="#fb7185" rx="1"/><line x1="406.3" y1="68.8" x2="406.3" y2="85.7" stroke="#86efac" stroke-width="1.2"/><rect x="401.4" y="81.5" width="9.8" height="3.3" fill="#86efac" rx="1"/><line x1="423.8" y1="74.4" x2="423.8" y2="83.1" stroke="#86efac" stroke-width="1.2"/><rect x="418.9" y="79.6" width="9.8" height="1.8" fill="#86efac" rx="1"/><line x1="441.3" y1="69.8" x2="441.3" y2="101.0" stroke="#fb7185" stroke-width="1.2"/><rect x="436.4" y="79.6" width="9.8" height="12.1" fill="#fb7185" rx="1"/><line x1="458.9" y1="84.1" x2="458.9" y2="110.5" stroke="#fb7185" stroke-width="1.2"/><rect x="454.0" y="91.7" width="9.8" height="18.3" fill="#fb7185" rx="1"/><line x1="476.4" y1="106.1" x2="476.4" y2="119.3" stroke="#fb7185" stroke-width="1.2"/><rect x="471.5" y="110.0" width="9.8" height="1.5" fill="#fb7185" rx="1"/><line x1="493.9" y1="98.1" x2="493.9" y2="120.4" stroke="#86efac" stroke-width="1.2"/><rect x="489.0" y="104.2" width="9.8" height="6.2" fill="#86efac" rx="1"/><line x1="511.4" y1="103.2" x2="511.4" y2="110.3" stroke="#86efac" stroke-width="1.2"/><rect x="506.5" y="104.1" width="9.8" height="1.5" fill="#86efac" rx="1"/><line x1="529.0" y1="101.7" x2="529.0" y2="115.2" stroke="#fb7185" stroke-width="1.2"/><rect x="524.0" y="104.1" width="9.8" height="7.1" fill="#fb7185" rx="1"/><line x1="546.5" y1="101.6" x2="546.5" y2="111.6" stroke="#86efac" stroke-width="1.2"/><rect x="541.6" y="103.5" width="9.8" height="7.6" fill="#86efac" rx="1"/><line x1="564.0" y1="85.2" x2="564.0" y2="113.4" stroke="#86efac" stroke-width="1.2"/><rect x="559.1" y="89.1" width="9.8" height="14.4" fill="#86efac" rx="1"/><line x1="581.5" y1="68.4" x2="581.5" y2="94.0" stroke="#86efac" stroke-width="1.2"/><rect x="576.6" y="73.3" width="9.8" height="15.8" fill="#86efac" rx="1"/><line x1="599.0" y1="58.8" x2="599.0" y2="80.0" stroke="#86efac" stroke-width="1.2"/><rect x="594.1" y="67.3" width="9.8" height="6.0" fill="#86efac" rx="1"/><line x1="616.6" y1="51.8" x2="616.6" y2="78.0" stroke="#86efac" stroke-width="1.2"/><rect x="611.7" y="60.2" width="9.8" height="7.2" fill="#86efac" rx="1"/><line x1="634.1" y1="48.5" x2="634.1" y2="68.5" stroke="#86efac" stroke-width="1.2"/><rect x="629.2" y="54.4" width="9.8" height="5.8" fill="#86efac" rx="1"/><line x1="651.6" y1="50.2" x2="651.6" y2="67.8" stroke="#fb7185" stroke-width="1.2"/><rect x="646.7" y="54.4" width="9.8" height="2.0" fill="#fb7185" rx="1"/><line x1="669.1" y1="42.5" x2="669.1" y2="56.5" stroke="#86efac" stroke-width="1.2"/><rect x="664.2" y="50.1" width="9.8" height="6.3" fill="#86efac" rx="1"/><line x1="686.7" y1="38.8" x2="686.7" y2="50.4" stroke="#86efac" stroke-width="1.2"/><rect x="681.8" y="46.9" width="9.8" height="3.2" fill="#86efac" rx="1"/><line x1="704.2" y1="28.6" x2="704.2" y2="47.6" stroke="#86efac" stroke-width="1.2"/><rect x="699.3" y="37.6" width="9.8" height="9.3" fill="#86efac" rx="1"/><line x1="721.7" y1="21.0" x2="721.7" y2="46.0" stroke="#86efac" stroke-width="1.2"/><rect x="716.8" y="27.8" width="9.8" height="9.8" fill="#86efac" rx="1"/><line x1="739.2" y1="16.0" x2="739.2" y2="37.1" stroke="#86efac" stroke-width="1.2"/><rect x="734.3" y="26.4" width="9.8" height="1.5" fill="#86efac" rx="1"/><circle cx="161.0" cy="196.2" r="4" fill="#86efac" stroke="#050605" stroke-width="1"/><text x="167.0" y="190.2" fill="#86efac" font-size="11">paper in</text><circle cx="406.3" cy="81.5" r="4" fill="#fbbf24" stroke="#050605" stroke-width="1"/><text x="412.3" y="75.5" fill="#fbbf24" font-size="11">paper out</text></svg></div>
+      </section>
+      <section class="panel" style="overflow:auto">
+        <div class="pad">
+          <div class="id-head">
+            <div class="id-img" style="background:linear-gradient(145deg,#14532d,#86efac)">O</div>
+            <div style="flex:1">
+              <div class="row"><span class="ticker">ORBIT</span><span class="score hi">86</span></div>
+              <div class="muted" style="font-size:12px">Orbit</div>
+            </div>
+          </div>
+          <div class="mono faint" style="margin-top:6px">SMPLorbit111…9kQ <span class="copy">copy</span></div>
+          <div class="kvs" style="margin-top:8px">
+            <div><span>Mcap</span><b class="lime">$48.2K</b></div>
+            <div><span>Holders</span><b>186</b></div>
+          </div>
+          <div class="curve" style="margin-top:8px"><span style="width:54%"></span></div>
+          <div class="curve-lab"><span>Curve 46 / 85 SOL</span><span>54%</span></div>
+          <div style="margin-top:8px"><span class="btn">Open external market</span></div>
+          <p class="faint" style="margin:6px 0 0">No image or socials stored.</p>
+        </div>
+        <div class="pad" style="padding-top:0">
+          <b>Top holders</b>
+          <div class="holder"><span class="mono">SMPL…dev1<span class="dev">DEV</span></span><div class="hbar" style="width:64px"><span style="width:34%"></span></div><span class="mono">4.2%</span></div><div class="holder"><span class="mono">SMPL…aa91</span><div class="hbar" style="width:64px"><span style="width:25%"></span></div><span class="mono">3.1%</span></div><div class="holder"><span class="mono">SMPL…k20</span><div class="hbar" style="width:64px"><span style="width:19%"></span></div><span class="mono">2.4%</span></div><div class="holder"><span class="mono">SMPL…q7</span><div class="hbar" style="width:64px"><span style="width:14%"></span></div><span class="mono">1.8%</span></div>
+        </div>
+      </section>
+      <section class="panel pad">
+        <div class="row"><b>Score 86</b><span class="badge ok">GATES PASS</span></div>
+        <div class="gates" style="margin:6px 0"><span class="badge ok">liq</span><span class="badge ok">holders</span><span class="badge ok">mint</span><span class="badge ok">dev</span><span class="badge ok">cluster</span></div>
+        <div class="rule"><span>Whale</span><div class="curve"><span style="width:86%"></span></div><span class="mono">0.86</span></div><div class="rule"><span>Buy pressure</span><div class="curve"><span style="width:74%"></span></div><span class="mono">0.74</span></div><div class="rule"><span>Early</span><div class="curve"><span style="width:91%"></span></div><span class="mono">0.91</span></div><div class="rule"><span>Holders</span><div class="curve"><span style="width:66%"></span></div><span class="mono">0.66</span></div><div class="rule"><span>Narrative</span><div class="curve"><span style="width:40%"></span></div><span class="mono">0.40</span></div><div class="rule"><span>Momentum</span><div class="curve"><span style="width:88%"></span></div><span class="mono">0.88</span></div><div class="rule"><span>Liquidity</span><div class="curve"><span style="width:71%"></span></div><span class="mono">0.71</span></div>
+      </section>
+      <section class="panel" style="display:flex;flex-direction:column;min-height:0">
+        <div class="pad" style="padding-bottom:4px">
+          <div class="row"><b>Tracked here</b><span class="avs" title="North, Kestrel, Moth"><span class="av" style="background:#86efac">N</span><span class="av" style="background:#4ade80">K</span><span class="av" style="background:#bbf7d0">M</span></span></div>
+          <div class="mini">North 1.2 SOL · Kestrel 2.1 · Moth still in</div>
+          <div class="mini lime">Paper +18% · marks on the chart</div>
+        </div>
+        <table class="tape"><thead><tr><th>Age</th><th>Side</th><th class="right">SOL</th><th>Trader</th></tr></thead><tbody><tr><td class="faint">2m</td><td class="lime">buy</td><td class="mono right">1.20</td><td>North</td></tr><tr><td class="faint">3m</td><td class="red">sell</td><td class="mono right">0.15</td><td>—</td></tr><tr><td class="faint">4m</td><td class="lime">buy</td><td class="mono right">2.10</td><td>Kestrel</td></tr><tr><td class="faint">6m</td><td class="lime">buy</td><td class="mono right">0.55</td><td>Moth</td></tr></tbody></table>
+      </section>
+    </div>
+    </main>
+</div>
+</body></html>

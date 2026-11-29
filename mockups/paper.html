@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>RUGSTAT — Paper P&L</title>
+<link rel="stylesheet" href="terminal.css">
+</head><body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark">R</div><div><b>RUGSTAT</b><span>Paper terminal</span></div></div>
+    <nav class="nav"><div class="nav-label">Watch</div><a class="" href="live-feed.html">Live Feed</a><a class="" href="coin-screen.html">Coin Screen</a><a class="active" href="paper.html">Paper P&L</a><div class="nav-label">Research</div><a class="" href="timing-lab.html">Timing Lab</a><a class="" href="tracked-traders.html">Tracked Traders</a><a class="" href="#">Wallets</a><a class="" href="#">Stats</a><a class="" href="#">Weights</a><div class="nav-label">System</div><a class="" href="#">Settings</a><a class="" href="#">Live<span class="lock">LOCK</span></a></nav>
+    <div class="side-foot">127.0.0.1:8790<br>Africa/Nairobi</div>
+  </aside>
+  <header class="top">
+    <div class="stat"><span class="dot"></span> Collector up</div>
+    <div class="stat">Last event <b class="mono" style="color:#f5f5f5">2m ago</b></div>
+    <span class="pill">RUNNING</span>
+    <div class="stat">Today paper <span class="pnl">+4.18 SOL</span></div>
+    <div class="ctrl">Size SOL <input value="0.14" readonly></div>
+    <div class="ctrl">Daily loss <input value="20%" readonly></div>
+    <div class="spacer"></div>
+    <div class="clock">29 Nov 18:04</div>
+  </header>
+  <div class="sample"><b>SAMPLE</b> Mockup figures only. Not live, and not a fit to real trades.</div>
+  <main class="main">
+    <div class="page-head"><h1>Paper trades &amp; P&amp;L</h1><p>This engine run · fees included · sample book</p></div>
+    <div class="cards">
+      <div class="card"><div class="lbl">Today</div><div class="val lime">+4.18</div><div class="hint">SOL · 6 closed today</div></div>
+      <div class="card"><div class="lbl">Open</div><div class="val">3</div><div class="hint">size 0.14 SOL each</div></div>
+      <div class="card"><div class="lbl">Win rate</div><div class="val lime">67%</div><div class="hint">4 of 6 closed</div></div>
+      <div class="card"><div class="lbl">Net after fees</div><div class="val lime">+0.272</div><div class="hint">SOL on this run</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:10px;align-items:start">
+      <section class="panel">
+        <h2>Open <span class="sub">live marks</span></h2>
+        <table><thead><tr><th>Coin</th><th>Age</th><th>Size</th><th>Unreal</th><th>Score</th><th></th></tr></thead><tbody><tr><td><b>ORBIT</b></td><td class="faint">2m ago</td><td class="mono">0.14</td><td class="lime">+18%</td><td><span class="score hi">86</span></td><td class="muted">open</td></tr><tr><td><b>KITE</b></td><td class="faint">11m ago</td><td class="mono">0.14</td><td class="red">-6%</td><td><span class="score mid">74</span></td><td class="muted">open</td></tr><tr><td><b>PULSE</b></td><td class="faint">20m ago</td><td class="mono">0.14</td><td class="lime">+9%</td><td><span class="score hi">88</span></td><td class="muted">open</td></tr></tbody></table>
+      </section>
+      <section class="panel">
+        <h2>Closed <span class="sub">realized SOL</span></h2>
+        <table><thead><tr><th>Coin</th><th>PnL SOL</th><th>Return</th><th>Hold</th><th>Exit</th><th>Score</th></tr></thead><tbody><tr><td><b>MOTH</b></td><td class="mono lime">+0.082</td><td class="lime">+41%</td><td class="mono">8m</td><td class="muted">take-profit</td><td><span class="score hi">91</span></td></tr><tr><td><b>HALO</b></td><td class="mono lime">+0.210</td><td class="lime">+96%</td><td class="mono">22m</td><td class="muted">trailing</td><td><span class="score hi">96</span></td></tr><tr><td><b>NERA</b></td><td class="mono red">-0.044</td><td class="red">-22%</td><td class="mono">6m</td><td class="muted">stop</td><td><span class="score lo">41</span></td></tr><tr><td><b>DRIFT</b></td><td class="mono lime">+0.031</td><td class="lime">+12%</td><td class="mono">15m</td><td class="muted">time</td><td><span class="score mid">79</span></td></tr><tr><td><b>VELLUM</b></td><td class="mono red">-0.061</td><td class="red">-31%</td><td class="mono">4m</td><td class="muted">rug</td><td><span class="score lo">63</span></td></tr><tr><td><b>AXON</b></td><td class="mono lime">+0.054</td><td class="lime">+27%</td><td class="mono">18m</td><td class="muted">take-profit</td><td><span class="score hi">85</span></td></tr></tbody></table>
+      </section>
+    </div>
+    </main>
+</div>
+</body></html>

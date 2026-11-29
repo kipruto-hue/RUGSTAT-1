@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>RUGSTAT — Live Feed</title>
+<link rel="stylesheet" href="terminal.css">
+</head><body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark">R</div><div><b>RUGSTAT</b><span>Paper terminal</span></div></div>
+    <nav class="nav"><div class="nav-label">Watch</div><a class="active" href="live-feed.html">Live Feed</a><a class="" href="coin-screen.html">Coin Screen</a><a class="" href="paper.html">Paper P&L</a><div class="nav-label">Research</div><a class="" href="timing-lab.html">Timing Lab</a><a class="" href="tracked-traders.html">Tracked Traders</a><a class="" href="#">Wallets</a><a class="" href="#">Stats</a><a class="" href="#">Weights</a><div class="nav-label">System</div><a class="" href="#">Settings</a><a class="" href="#">Live<span class="lock">LOCK</span></a></nav>
+    <div class="side-foot">127.0.0.1:8790<br>Africa/Nairobi</div>
+  </aside>
+  <header class="top">
+    <div class="stat"><span class="dot"></span> Collector up</div>
+    <div class="stat">Last event <b class="mono" style="color:#f5f5f5">2m ago</b></div>
+    <span class="pill">RUNNING</span>
+    <div class="stat">Today paper <span class="pnl">+4.18 SOL</span></div>
+    <div class="ctrl">Size SOL <input value="0.14" readonly></div>
+    <div class="ctrl">Daily loss <input value="20%" readonly></div>
+    <div class="spacer"></div>
+    <div class="clock">29 Nov 18:04</div>
+  </header>
+  <div class="sample"><b>SAMPLE</b> Mockup figures only. Not live, and not a fit to real trades.</div>
+  <main class="main">
+    <div class="page-head"><h1>Live Feed</h1><p>New launches · score, gates, curve, tracked traders</p></div>
+    <div class="filters">
+      <span class="chip on">All</span><span class="chip">Gates passed</span><span class="chip">Score 85+</span>
+      <span class="chip">Has traders</span>
+      <input value="Filter ticker or mint" readonly style="margin-left:auto;width:220px">
+    </div>
+    <div class="coin-grid">
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#14532d,#86efac)">O</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">ORBIT</span><span class="faint">2m ago</span></div>
+            <div class="row"><span class="muted">Orbit</span><span class="mcap">$48.2K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:54%"></span></div>
+            <div class="curve-lab"><span>curve 54%</span><span>46 / 85 SOL</span></div>
+            <div class="row"><span class="score hi">86</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="North, Kestrel, Moth"><span class="av" style="background:#86efac">N</span><span class="av" style="background:#4ade80">K</span><span class="av" style="background:#bbf7d0">M</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#052e16,#4ade80)">K</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">KITE</span><span class="faint">4m ago</span></div>
+            <div class="row"><span class="muted">Kite</span><span class="mcap">$18.4K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:22%"></span></div>
+            <div class="curve-lab"><span>curve 22%</span><span>19 / 85 SOL</span></div>
+            <div class="row"><span class="score mid">74</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="North"><span class="av" style="background:#86efac">N</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#166534,#bbf7d0)">M</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">MOTH</span><span class="faint">12s ago</span></div>
+            <div class="row"><span class="muted">Moth</span><span class="mcap">$126.0K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:81%"></span></div>
+            <div class="curve-lab"><span>curve 81%</span><span>69 / 85 SOL</span></div>
+            <div class="row"><span class="score hi">91</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Kestrel, Plover"><span class="av" style="background:#86efac">K</span><span class="av" style="background:#4ade80">P</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#1a2e05,#a3e635)">N</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">NERA</span><span class="faint">9m ago</span></div>
+            <div class="row"><span class="muted">Nera</span><span class="mcap">$6.2K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:9%"></span></div>
+            <div class="curve-lab"><span>curve 9%</span><span>8 / 85 SOL</span></div>
+            <div class="row"><span class="score lo">41</span><span class="badge bad">GATE FAIL</span></div>
+            <div class="row"><span class="faint">In it</span><span class="faint">no tracked traders</span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#064e3b,#6ee7b7)">P</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">PULSE</span><span class="faint">14m ago</span></div>
+            <div class="row"><span class="muted">Pulse</span><span class="mcap">$73.4K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:63%"></span></div>
+            <div class="curve-lab"><span>curve 63%</span><span>54 / 85 SOL</span></div>
+            <div class="row"><span class="score hi">88</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Moth, North"><span class="av" style="background:#86efac">M</span><span class="av" style="background:#4ade80">N</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#365314,#d9f99d)">V</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">VELLUM</span><span class="faint">21m ago</span></div>
+            <div class="row"><span class="muted">Vellum</span><span class="mcap">$9.1K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:17%"></span></div>
+            <div class="curve-lab"><span>curve 17%</span><span>14 / 85 SOL</span></div>
+            <div class="row"><span class="score lo">63</span><span class="badge bad">GATE FAIL</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Ibis"><span class="av" style="background:#86efac">I</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#022c22,#86efac)">D</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">DRIFT</span><span class="faint">33m ago</span></div>
+            <div class="row"><span class="muted">Drift</span><span class="mcap">$25.1K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:38%"></span></div>
+            <div class="curve-lab"><span>curve 38%</span><span>32 / 85 SOL</span></div>
+            <div class="row"><span class="score mid">79</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Plover"><span class="av" style="background:#86efac">P</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#052e16,#4ade80)">H</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">HALO</span><span class="faint">1h ago</span></div>
+            <div class="row"><span class="muted">Halo</span><span class="mcap">$410.0K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:100%"></span></div>
+            <div class="curve-lab"><span>curve 100%</span><span>graduated</span></div>
+            <div class="row"><span class="score hi">96</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Kestrel, North, Ibis"><span class="av" style="background:#86efac">K</span><span class="av" style="background:#4ade80">N</span><span class="av" style="background:#bbf7d0">I</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#14532d,#86efac)">A</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">AXON</span><span class="faint">1h ago</span></div>
+            <div class="row"><span class="muted">Axon</span><span class="mcap">$39.0K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:47%"></span></div>
+            <div class="curve-lab"><span>curve 47%</span><span>40 / 85 SOL</span></div>
+            <div class="row"><span class="score hi">85</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Ibis"><span class="av" style="background:#86efac">I</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#1a2e05,#bef264)">B</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">BRINE</span><span class="faint">2h ago</span></div>
+            <div class="row"><span class="muted">Brine</span><span class="mcap">$4.8K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:12%"></span></div>
+            <div class="curve-lab"><span>curve 12%</span><span>10 / 85 SOL</span></div>
+            <div class="row"><span class="score lo">58</span><span class="badge bad">GATE FAIL</span></div>
+            <div class="row"><span class="faint">In it</span><span class="faint">no tracked traders</span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#052e16,#4ade80)">C</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">CEDAR</span><span class="faint">2h ago</span></div>
+            <div class="row"><span class="muted">Cedar</span><span class="mcap">$15.2K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:29%"></span></div>
+            <div class="curve-lab"><span>curve 29%</span><span>25 / 85 SOL</span></div>
+            <div class="row"><span class="score mid">77</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="Plover"><span class="av" style="background:#86efac">P</span></span></div>
+          </div>
+        </article>
+        <article class="coin-card">
+          <div class="coin-img" style="background:linear-gradient(145deg,#064e3b,#bbf7d0)">J</div>
+          <div class="coin-body">
+            <div class="row"><span class="ticker">JUNO</span><span class="faint">3h ago</span></div>
+            <div class="row"><span class="muted">Juno</span><span class="mcap">$210.0K</span></div>
+            <div class="curve" title="bonding curve"><span style="width:88%"></span></div>
+            <div class="curve-lab"><span>curve 88%</span><span>75 / 85 SOL</span></div>
+            <div class="row"><span class="score hi">93</span><span class="badge ok">GATES PASS</span></div>
+            <div class="row"><span class="faint">In it</span><span class="avs" title="North, Moth"><span class="av" style="background:#86efac">N</span><span class="av" style="background:#4ade80">M</span></span></div>
+          </div>
+        </article></div>
+    </main>
+</div>
+</body></html>
