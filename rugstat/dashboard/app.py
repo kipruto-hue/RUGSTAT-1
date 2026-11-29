@@ -30,7 +30,7 @@ from rugstat.scorer.scorer import RULES
 from rugstat.storage.base import open_storage
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-EDITABLE = ["paper_size_sol", "paper_bankroll_sol", "sizing_mode", "auto_pct_of_equity", "auto_max_sol",
+EDITABLE = ["paper_size_sol", "paper_bankroll_sol", "paper_starting_balance_usd", "sizing_mode", "auto_pct_of_equity", "auto_max_sol",
             "max_open_positions", "daily_loss_limit_pct", "max_consecutive_losses", "alert_threshold",
             "high_conviction", "weights_auto_apply"]
 
@@ -88,8 +88,24 @@ def create_app(storage=None) -> FastAPI:
             "collector_up": col.get("age_s", 10 ** 9) < 180,
             "last_event_ms": last_event_ms(),
             "today": today_pnl(st, ctl.get("engine_run_id")),
+            "account": _read_account(),
             "status": status,
         }
+
+    def _read_account():
+        path = cfg.data_dir / "paper_account.json"
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return None
+        cash = float(data.get("cash_usd") or 0)
+        start = float(data.get("starting_balance_usd") or 0)
+        curve = data.get("equity_curve") or []
+        equity = float(curve[-1]["equity_usd"]) if curve else cash
+        roi = (equity - start) / start if start else None
+        return {"cash_usd": cash, "equity_usd": equity, "roi": roi, "starting_usd": start}
         shell.update(ctx)
         return TEMPLATES.TemplateResponse(request, name, shell)
 
@@ -306,6 +322,23 @@ def create_app(storage=None) -> FastAPI:
         ctl.set("paused", False)
         ctl.set("kill_reset_utc_ms", now_ms())   # restart loss counters after a kill-switch stop
         return RedirectResponse("/", status_code=303)
+
+    @app.post("/paper/reset-account")
+    def reset_paper_account(confirm: str = Form("")):
+        if confirm != "RESET ACCOUNT":
+            return HTMLResponse("type RESET ACCOUNT to confirm", status_code=400)
+        from rugstat.paper.account import PaperAccount
+
+        start = float(ctl.get("paper_starting_balance_usd", cfg.get("paper.starting_balance_usd", 1000)))
+        cur = ctl.get("engine_run_id", "run-0001")
+        try:
+            n = int(str(cur).split("-")[1]) + 1
+        except (IndexError, ValueError):
+            n = 2
+        new_id = f"run-{n:04d}"
+        PaperAccount(cfg.data_dir / "paper_account.json", start, cur).reset(new_id, start)
+        ctl.set("engine_run_id", new_id)
+        return RedirectResponse("/paper", status_code=303)
 
     @app.post("/reset-paper")
     def reset_paper(confirm: str = Form("")):

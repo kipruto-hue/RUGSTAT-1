@@ -210,7 +210,12 @@ class CsvStorage(Storage):
         super().__init__(writer)
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.fsync_interval_s = fsync_interval_s
+        self.fsync_interval_s = min(float(fsync_interval_s), 2.0)
+        self.rows_written = 0
+        from rugstat.common.durable import register_storage, repair_tree
+
+        repair_tree(self.root)
+        register_storage(self)
         self._handles: dict[tuple[str, str], object] = {}
         self._last_fsync = 0.0
         self._caches: dict[str, _TableCache] = {}
@@ -266,6 +271,7 @@ class CsvStorage(Storage):
             except PermissionError:  # Windows: file locked by antivirus/Excel - retry later
                 self._pending.append((table_name, line))
             out.append(r)
+            self.rows_written += 1
         self._maybe_fsync()
         cache = self._caches.get(table_name)
         if cache is not None:
@@ -295,7 +301,8 @@ class CsvStorage(Storage):
             self._last_fsync = time.monotonic()
 
     def close(self) -> None:
-        for h in self._handles.values():
+        self._maybe_fsync()
+        for h in list(self._handles.values()):
             try:
                 h.flush()
                 os.fsync(h.fileno())

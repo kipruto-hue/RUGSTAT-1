@@ -1,8 +1,13 @@
 {% extends "base.html" %}{% block title %}Paper P&L{% endblock %}{% block body %}
 <div class="page-head"><h1>Paper trades &amp; P&amp;L</h1><p>Run {{ rid }} · fees included</p>
-  <form method="post" action="/reset-paper" style="margin-left:auto"><input name="confirm" placeholder="type RESET" size="10"> <button class="btn" type="submit">New run</button></form>
+  <form method="post" action="/paper/reset-account" style="margin-left:auto">
+    <input name="confirm" placeholder="type RESET ACCOUNT" size="18">
+    <button class="btn" type="submit">Reset paper account</button>
+  </form>
 </div>
 <div class="cards">
+  <div class="card"><div class="lbl">Cash</div><div class="val">{% if account %}${{ '%.2f'|format(account.cash_usd) }}{% else %}—{% endif %}</div><div class="hint">resumes after restart</div></div>
+  <div class="card"><div class="lbl">Equity</div><div class="val">{% if account %}${{ '%.2f'|format(account.equity_usd) }}{% else %}—{% endif %}</div><div class="hint">{% if account and account.roi is not none %}ROI {{ '%+.1f'|format(account.roi * 100) }}%{% else %}no account yet{% endif %}</div></div>
   <div class="card"><div class="lbl">Today</div><div class="val {{ 'lime' if today.n and today.pnl >= 0 else '' }}">{% if today.n %}{{ '%+.2f'|format(today.pnl) }}{% else %}—{% endif %}</div><div class="hint">{% if today.n %}{{ today.n }} closed today{% else %}no closed trades today{% endif %}</div></div>
   <div class="card"><div class="lbl">Open</div><div class="val">{{ opens|length }}</div><div class="hint">this run</div></div>
   <div class="card"><div class="lbl">Win rate</div><div class="val">{% if summ.closed %}{{ '%.0f'|format(100 * summ.wins / summ.closed) }}%{% else %}—{% endif %}</div><div class="hint">{{ summ.wins }} of {{ summ.closed }} closed</div></div>

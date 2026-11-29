@@ -106,8 +106,9 @@ def merge_reports(parts: list[dict], credits: int) -> dict:
 
 
 def write_status(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    from rugstat.common.durable import atomic_write
+
+    atomic_write(path, json.dumps(payload))
 
 
 async def run_backfill_async(storage, client: HeliusClient, *, days: int = 30, wallet: str | None = None,

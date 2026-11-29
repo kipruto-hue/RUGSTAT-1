@@ -64,6 +64,7 @@ scorer:
   cooldown_s: 3600
 
 paper:
+  starting_balance_usd: 1000 # fixed paper account; resets only via Reset paper account
   bankroll_sol: 1.4
   position_size_sol: 0.14    # default ~= $10 at 71.79 SOL/USD on 29 Nov 2026
   sizing_mode: manual        # manual | auto

@@ -13,6 +13,7 @@ import sys
 import time
 
 from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
+from rugstat.common.durable import shutdown_all
 
 DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper",
            "wallet-tracker"]
@@ -54,6 +55,7 @@ def run_all(only: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        shutdown_all(load_config().data_dir)
         for p in procs.values():
             if p.poll() is None:
                 if os.name == "nt":

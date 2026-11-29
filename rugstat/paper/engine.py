@@ -10,11 +10,14 @@ import asyncio
 import logging
 import random
 
+from pathlib import Path
+
 from rugstat.common.config import load_config
 from rugstat.common.control import Controls
 from rugstat.common.ids import uuid7
-from rugstat.common.time import now_ms
+from rugstat.common.time import local_day, now_ms
 from rugstat.paper import fees as F
+from rugstat.paper.account import PaperAccount
 from rugstat.paper import killswitch
 from rugstat.paper.market import first_price_after, latest_price
 from rugstat.storage.base import open_storage
@@ -46,7 +49,48 @@ class PaperEngine:
         return [t for t in self.trades() if t.get("status") == "open" and t.get("engine_run_id") == rid
                 and (side is None or t.get("side") == side)]
 
+    def account_path(self) -> Path:
+        if hasattr(self.st, "root"):
+            return Path(self.st.root).parent / "paper_account.json"
+        return self.cfg.data_dir / "paper_account.json"
+
+    def sol_usd(self) -> float | None:
+        rows = self.st.latest_all("sol_prices")
+        rows = [r for r in rows if r.get("sol_usd")]
+        if not rows:
+            return None
+        rows.sort(key=lambda r: r.get("ts_utc_ms") or 0)
+        return float(rows[-1]["sol_usd"])
+
+    def starting_usd(self) -> float:
+        return float(self.ctl.get("paper_starting_balance_usd", self.cfg.get("paper.starting_balance_usd", 1000)))
+
+    def account(self) -> PaperAccount:
+        acct = getattr(self, "_acct", None)
+        if acct is None:
+            acct = self._acct = PaperAccount(self.account_path(), self.starting_usd(), self.run_id())
+        return acct
+
+    def positions_usd(self, sol_usd: float) -> float:
+        total = 0.0
+        now = now_ms()
+        for t in self.open_positions():
+            plan = t.get("exit_plan") or {}
+            frac = float(t.get("remaining_frac") or 0)
+            cost = float(t.get("size_sol") or 0) * frac * sol_usd
+            mark = latest_price(self.st, t["mint"], now - 3600_000)
+            left = float(plan.get("tokens_left") or 0)
+            if mark and mark.get("price_sol") and left > 0:
+                total += left * float(mark["price_sol"]) * sol_usd
+            else:
+                total += cost
+        return total
+
     def equity(self) -> float:
+        """SOL equity. Uses the USD account when a logged SOL price exists, else the legacy bankroll."""
+        sol = self.sol_usd()
+        if sol and self.account_path().exists():
+            return self.account().cash_usd / sol + self.positions_usd(sol) / sol
         rid = self.run_id()
         bank = float(self.ctl.get("paper_bankroll_sol", 1.4))
         return bank + sum(t.get("pnl_sol_after_fees") or 0 for t in self.trades()
@@ -54,9 +98,27 @@ class PaperEngine:
 
     def size(self) -> float:
         c = self.ctl.all()
+        sol = self.sol_usd()
+        if c.get("sizing_mode") == "auto" and sol and self.account_path().exists():
+            equity_usd = self.account().cash_usd + self.positions_usd(sol)
+            size_usd = min(float(c.get("auto_max_sol", 0.5)) * sol, equity_usd * float(c.get("auto_pct_of_equity", 0.05)))
+            return round(size_usd / sol, 4) if sol else 0.0
         if c.get("sizing_mode") == "auto":
             return round(min(float(c.get("auto_max_sol", 0.5)), self.equity() * float(c.get("auto_pct_of_equity", 0.05))), 4)
         return float(c.get("paper_size_sol", 0.14))
+
+    def _usd_blocked(self, size_sol: float, sol: float) -> str | None:
+        acct = self.account()
+        cost = size_sol * sol
+        if not acct.can_afford(cost):
+            return "insufficient_cash"
+        snap = acct.mark(self.positions_usd(sol), local_day(now_ms()))
+        start = float(acct.state.get("day_start_equity_usd") or snap["starting_usd"])
+        limit = start * float(self.ctl.get("daily_loss_limit_pct", 20)) / 100
+        day_pnl = snap["equity_usd"] - start
+        if day_pnl <= -limit:
+            return "daily_loss_limit"
+        return None
 
     def exit_window_s(self, band: str | None) -> int:
         ex = self.cfg.get("exits", {})
@@ -121,6 +183,14 @@ class PaperEngine:
             self.st.upsert("paper_trades", row)
             self.stats["failed_fills"] += 1
             return row
+        sol_usd = self.sol_usd()
+        if sol_usd:
+            reason = self._usd_blocked(size, sol_usd)
+            if reason:
+                self.stats["skipped"] += 1
+                log.info("PAPER REFUSED %s %s", a["mint"], reason)
+                return None
+            self.account().debit(size * sol_usd)
         fill = F.buy(size, price["price_sol"], self.fees, v_sol=price.get("v_sol"), v_tokens=price.get("v_tokens"),
                      graduated=price["graduated"], mcap_usd=price.get("mcap_usd"))
         window = self.exit_window_s(mkt.get("mcap_band"))
@@ -128,12 +198,14 @@ class PaperEngine:
         plan = {"tokens": fill.tokens, "entry_spot": fill.spot_price_sol, "tp_pct": ex.get("take_profit_pct", 100),
                 "sl_pct": ex.get("stop_loss_pct", -35), "trail_pct": ex.get("trail_drop_pct", 25),
                 "window_s": window, "tp_done": False, "realized_sol": 0.0, "realized_fees": fill.fees_sol,
-                "tokens_left": fill.tokens}
+                "tokens_left": fill.tokens, "sol_usd": sol_usd}
         row = dict(base, status="open", remaining_frac=1.0, entry_utc_ms=price["ts"],
                    entry_price_sol=fill.avg_price_sol, entry_mcap_usd=price.get("mcap_usd"),
                    entry_slippage_pct=fill.slippage_pct, entry_fees_sol=fill.fees_sol, exit_plan=plan, peak_pct=0.0)
         self.st.upsert("paper_trades", row)
         self.stats["opened"] += 1
+        if sol_usd:
+            self.account().mark(self.positions_usd(sol_usd), local_day(now_ms()))
         log.info("PAPER OPEN %s size=%.3f price=%.3g slip=%.2f%%", a["mint"], size, fill.avg_price_sol, fill.slippage_pct)
         return row
 
@@ -176,6 +248,10 @@ class PaperEngine:
         else:
             row["remaining_frac"] = plan["tokens_left"] / float(plan.get("tokens") or 1)
             row["exit_reason"] = f"partial:{reason}"
+        sol_usd = plan.get("sol_usd") or self.sol_usd()
+        if sol_usd and fill.sol:
+            self.account().credit(float(fill.sol) * float(sol_usd))
+            self.account().mark(self.positions_usd(float(sol_usd)), local_day(now))
         self.st.upsert("paper_trades", row)
         return row
 
@@ -265,9 +341,10 @@ class PaperEngine:
                     self.housekeeping()
                     p = self.cfg.data_dir / "status"
                     p.mkdir(parents=True, exist_ok=True)
-                    (p / "paper.json").write_text(json.dumps({"ts": now_ms(), "killed": self.killed,
-                                                              "kill_reason": self.kill_reason, **self.stats}),
-                                                  encoding="utf-8")
+                    from rugstat.common.durable import atomic_write
+
+                    atomic_write(p / "paper.json", json.dumps({"ts": now_ms(), "killed": self.killed,
+                                                              "kill_reason": self.kill_reason, **self.stats}))
                 except Exception as e:
                     log.exception("housekeeping: %s", e)
                 await asyncio.sleep(5)

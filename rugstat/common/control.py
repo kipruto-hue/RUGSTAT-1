@@ -18,6 +18,7 @@ def defaults() -> dict:
         "kill_reason": "",
         "paper_size_sol": cfg.get("paper.position_size_sol", 0.14),
         "paper_bankroll_sol": cfg.get("paper.bankroll_sol", 1.4),
+        "paper_starting_balance_usd": cfg.get("paper.starting_balance_usd", 1000),
         "sizing_mode": cfg.get("paper.sizing_mode", "manual"),
         "auto_pct_of_equity": cfg.get("paper.auto_pct_of_equity", 0.05),
         "auto_max_sol": cfg.get("paper.auto_max_sol", 0.5),
@@ -38,7 +39,8 @@ def defaults() -> dict:
 
 
 SETTINGS_TYPES = {k: type(v) for k, v in {
-    "paused": False, "paper_size_sol": 0.0, "paper_bankroll_sol": 0.0, "sizing_mode": "", "auto_pct_of_equity": 0.0,
+    "paused": False, "paper_size_sol": 0.0, "paper_bankroll_sol": 0.0, "paper_starting_balance_usd": 0.0,
+    "sizing_mode": "", "auto_pct_of_equity": 0.0,
     "auto_max_sol": 0.0, "max_open_positions": 0, "daily_loss_limit_pct": 0.0, "max_consecutive_losses": 0,
     "alert_threshold": 0.0, "high_conviction": 0.0, 
     "weights_auto_apply": False, "live_enabled": False, "live_size_sol": 0.0, "live_max_size_sol": 0.0,

@@ -136,6 +136,8 @@ class Storage:
 
 
 def open_storage(writer: str, backend: str | None = None, **kw) -> Storage:
+    import os
+
     from rugstat.common.config import load_config
 
     cfg = load_config()
@@ -143,8 +145,18 @@ def open_storage(writer: str, backend: str | None = None, **kw) -> Storage:
     if backend == "csv":
         from rugstat.storage.csv_backend import CsvStorage
 
-        return CsvStorage(writer, kw.get("root") or cfg.data_dir / "csv",
-                          fsync_interval_s=cfg.get("storage.csv.fsync_interval_s", 1.0))
+        st = CsvStorage(writer, kw.get("root") or cfg.data_dir / "csv",
+                        fsync_interval_s=cfg.get("storage.csv.fsync_interval_s", 1.0))
+        if os.environ.get("RUGSTAT_FOREGROUND") == "1":
+            from rugstat.common.durable import announce_startup, install_shutdown
+
+            bal = "none"
+            acct = cfg.data_dir / "paper_account.json"
+            if acct.exists():
+                bal = acct.read_text(encoding="utf-8")[:80]
+            announce_startup(st, bal)
+            install_shutdown(cfg.data_dir)
+        return st
     if backend == "postgres":
         from rugstat.storage.pg_backend import PgStorage
 

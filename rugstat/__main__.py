@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import sys
 
 SERVICES = {
@@ -34,6 +35,7 @@ SERVICES = {
 
 
 def main(argv=None) -> int:
+    os.environ["RUGSTAT_FOREGROUND"] = "1"
     ap = argparse.ArgumentParser(prog="rugstat", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command")
     ap.add_argument("sub", nargs="?")
@@ -79,9 +81,13 @@ def main(argv=None) -> int:
 
         cfg = load_config()
         if cfg.storage == "csv":
+            from rugstat.common.durable import backup_data
             from rugstat.storage.csv_backend import gzip_old_days
 
             print(f"gzipped {gzip_old_days(cfg.data_dir / 'csv')} files")
+            archived = backup_data(cfg.data_dir)
+            if archived:
+                print(f"backup {archived}")
         else:
             import psycopg
 

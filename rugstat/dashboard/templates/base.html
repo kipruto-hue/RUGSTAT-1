@@ -32,6 +32,7 @@
       <div class="stat">Last event {% if last_event_ms %}<b class="mono" data-ms="{{ last_event_ms }}"></b>{% else %}<b class="faint">none yet</b>{% endif %}</div>
       {% if paused %}<span class="pill pause">PAUSED</span>{% else %}<span class="pill">RUNNING</span>{% endif %}
       <div class="stat">Today paper {% if today.n %}<span class="pnl {{ 'neg' if today.pnl < 0 else '' }}">{{ '%+.2f'|format(today.pnl) }} SOL</span>{% else %}<span class="faint">no closes</span>{% endif %}</div>
+      <div class="stat">Account {% if account %}cash ${{ '%.0f'|format(account.cash_usd) }} · eq ${{ '%.0f'|format(account.equity_usd) }} · ROI {% if account.roi is not none %}{{ '%+.1f'|format(account.roi * 100) }}%{% else %}—{% endif %}{% else %}<span class="faint">no account yet</span>{% endif %}</div>
       <form class="ctrl" method="post" action="/settings">
         <input type="hidden" name="key" value="paper_size_sol">
         <input type="hidden" name="next" value="{{ request.url.path }}">
