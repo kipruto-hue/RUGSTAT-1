@@ -13,12 +13,13 @@ from rugstat.common.control import Controls
 from rugstat.common.ids import uuid7
 from rugstat.common.time import now_ms
 from rugstat.scorer import gates as G
-from rugstat.scorer.rules import (buy_pressure, early_structure, holder_spread, liquidity, momentum, narrative,
-                                  whale_signal)
+from rugstat.scorer.rules import (buy_pressure, callouts as callout_rule, early_structure, holder_spread, liquidity,
+                                  momentum, narrative, whale_signal)
 from rugstat.storage.base import open_storage
 
 log = logging.getLogger("rugstat.scorer")
-RULES = ["whale_signal", "buy_pressure", "early_structure", "holder_spread", "narrative_match", "momentum", "liquidity"]
+RULES = ["whale_signal", "buy_pressure", "early_structure", "holder_spread", "narrative_match", "momentum", "liquidity",
+         "callout_signal"]
 
 
 def rule_values(x: dict, params: dict) -> dict:
@@ -32,6 +33,7 @@ def rule_values(x: dict, params: dict) -> dict:
         "momentum": momentum.compute(x.get("holders_now"), x.get("holders_10m_ago"), x.get("price_change_5m_pct"),
                                      params, growth=x.get("holder_growth_proxy")),
         "liquidity": liquidity.compute(x.get("liquidity_usd"), params),
+        "callout_signal": callout_rule.compute(x.get("unique_callers"), params),
     }
 
 
@@ -54,6 +56,11 @@ def score_coin(x: dict, weights: dict, params: dict, gates_cfg: dict, threshold=
     passed, failed, detail = G.evaluate(x, gates_cfg)
     if passed:
         vals = rule_values(x, params)
+        if x.get("holding_above_10k"):
+            bonus = float(params.get("above_10k_bonus", 0.05))
+            for key in ("momentum", "early_structure"):
+                if vals.get(key) is not None:
+                    vals[key] = min(1.0, float(vals[key]) + bonus)
         s = total(vals, weights)
     else:
         vals = {k: None for k in RULES}
@@ -185,7 +192,13 @@ class Scorer:
         x["dev_buy_sol"] = coin.get("creator_first_buy_sol") or 0.0
         # whales
         wts = self.st.recent("whale_trades", now - 20 * 60_000, mint=mint)
-        callouts = self.st.recent("callout_events", now - 30 * 60_000, mint=mint)
+        window_s = int(self.cfg.get("scorer.callout_window_s", 1800))
+        callouts = self.st.recent("callout_events", now - window_s * 1000, mint=mint)
+        callers = set()
+        for c in callouts:
+            callers.add(c.get("poster_wallet") or c.get("poster_user_id") or c.get("author") or c.get("source_id"))
+        x["callout_count"] = len(callouts)
+        x["unique_callers"] = len([c for c in callers if c])
         buys = []
         for w in {t["wallet"] for t in wts if t["side"] == "buy"}:
             mine = [t for t in wts if t["wallet"] == w]
@@ -204,7 +217,12 @@ class Scorer:
         nm = self.st.recent("narrative_matches", now - 3 * 3600_000, mint=mint)
         x["narrative"] = [{"source": n.get("source"), "time_delta_s": n.get("time_delta_s"), "keyword": n.get("keyword")}
                           for n in nm]
-        x["mcap_band"] = band_of(x.get("market_cap_usd"))
+        mcap = x.get("market_cap_usd")
+        crossed = coin.get("crossed_10k_utc_ms")
+        x["crossed_10k_utc_ms"] = crossed
+        x["holding_above_10k"] = bool(crossed) and mcap is not None and float(mcap) >= 10000
+        x["stage"] = coin.get("stage")
+        x["mcap_band"] = band_of(mcap)
         x["band_enabled"] = band_enabled.get(x["mcap_band"], True)
         return x
 
@@ -276,6 +294,7 @@ class Scorer:
                "whale_signal": v["whale_signal"], "buy_pressure": v["buy_pressure"],
                "early_structure": v["early_structure"], "holder_spread": v["holder_spread"],
                "narrative_match": v["narrative_match"], "momentum": v["momentum"], "liquidity": v["liquidity"],
+               "callout_signal": v.get("callout_signal"),
                "total_score": res["total_score"], "weights_version": ver, "decision": decision,
                "mcap_at_score_usd": x.get("market_cap_usd"), "mcap_band": x.get("mcap_band"),
                "coin_age_s": x.get("coin_age_s"), "price_sol": x.get("price_sol"), "inputs": inputs}

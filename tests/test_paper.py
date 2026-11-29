@@ -42,19 +42,23 @@ def closed(pnls, base=1_000_000):
 
 
 def test_killswitch():
-    ctl = {"engine_run_id": "run-0001", "paper_bankroll_sol": 1.4, "daily_loss_limit_pct": 20, "max_consecutive_losses": 5}
+    ctl = {"engine_run_id": "run-0001", "paper_bankroll_sol": 1.4, "daily_loss_limit_pct": 20,
+           "daily_loss_limit_enabled": True, "max_consecutive_losses": 5}
     assert killswitch.check(ctl, closed([-0.01] * 4))[0] is False
-    assert killswitch.check(ctl, closed([-0.01] * 5))[0] is True
+    assert killswitch.check(ctl, closed([-0.01] * 5))[0] is False
     assert killswitch.check(ctl, closed([-0.01] * 4 + [0.02] + [-0.01]))[0] is False
     k, why = killswitch.check(ctl, closed([-0.15, 0.01, -0.15]))
     assert k and "daily_loss_limit" in why                 # -0.29 <= -0.28
     assert killswitch.check(dict(ctl, paused=True), [])[0] is True
     assert killswitch.check(dict(ctl, kill_reset_utc_ms=now_ms()), closed([-0.01] * 6))[0] is False
+    assert killswitch.check(dict(ctl, daily_loss_limit_enabled=False), closed([-0.15, 0.01, -0.15]))[0] is False
 
 
-def engine(make_csv, rate=0.0):
+def engine(make_csv, rate=0.0, mode="manual"):
     e = PaperEngine(storage=make_csv("paper"), rng=random.Random(1))
     e.fees = dict(e.fees, failed_fill_rate=rate)
+    Controls(make_csv("ui")).set("sizing_mode", mode)
+    e.ctl._t = 0
     return e
 
 

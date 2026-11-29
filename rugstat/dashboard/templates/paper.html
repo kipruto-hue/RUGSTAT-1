@@ -5,6 +5,17 @@
     <button class="btn" type="submit">Reset paper account</button>
   </form>
 </div>
+<section class="panel pad">
+  <h2 style="padding-left:0">Risk</h2>
+  <p>{{ risk.conviction }}</p>
+  <p>Starting balance ${{ '%.0f'|format(risk.starting_balance_usd) }}. Mode {{ risk.sizing_mode }}.
+    {% if risk.size_usd is not none %}Manual/auto reference size {{ risk.size_sol }} SOL (${{ '%.2f'|format(risk.size_usd) }}{% if risk.size_pct_of_equity is not none %}, {{ '%.1f'|format(risk.size_pct_of_equity * 100) }}% of equity{% endif %}).{% else %}Manual size {{ risk.size_sol }} SOL until a SOL price is logged.{% endif %}
+    Max open {{ risk.max_open_positions }}. Max total exposure {{ risk.max_total_exposure_pct }}% of equity
+    {% if risk.max_exposure_usd is not none %}(${{ '%.0f'|format(risk.max_exposure_usd) }} at the reference size){% endif %}.</p>
+  <p>{{ risk.entry }}</p>
+  <ul>{% for line in risk.exits %}<li>{{ line }}</li>{% endfor %}</ul>
+  <p>{{ risk.refill }}</p>
+</section>
 <div class="cards">
   <div class="card"><div class="lbl">Cash</div><div class="val">{% if account %}${{ '%.2f'|format(account.cash_usd) }}{% else %}—{% endif %}</div><div class="hint">resumes after restart</div></div>
   <div class="card"><div class="lbl">Equity</div><div class="val">{% if account %}${{ '%.2f'|format(account.equity_usd) }}{% else %}—{% endif %}</div><div class="hint">{% if account and account.roi is not none %}ROI {{ '%+.1f'|format(account.roi * 100) }}%{% else %}no account yet{% endif %}</div></div>
@@ -19,21 +30,34 @@
 <div class="grid-2">
   <section class="panel"><h2>Open <span class="sub">live marks</span></h2>
     {% if not opens %}<div class="empty">None open.</div>{% else %}
-    <table><thead><tr><th>Coin</th><th>Age</th><th>Size</th><th>Unreal</th><th>Score</th></tr></thead><tbody>
+    <table><thead><tr><th>Coin</th><th>Age</th><th>Size</th><th>Why</th><th>Unreal</th><th>Score</th></tr></thead><tbody>
     {% for t in opens %}<tr><td><a href="/coin/{{ t.mint }}"><b>{{ t.mint[:4] }}…</b></a></td><td class="faint">{{ t.age_s }}s</td><td class="mono">{{ t.size_sol }}</td>
+      <td class="faint">{% if t.sizing %}{{ '%.1f'|format((t.sizing.size_pct or 0) * 100) }}% · {{ t.sizing.score_band or t.sizing.mode }} · {{ t.sizing.binding }}{% else %}{{ t.sizing_mode or '' }}{% endif %}</td>
       <td class="{{ 'lime' if (t.unreal_pct or 0) > 0 else 'red' }}">{% if t.unreal_pct is not none %}{{ '%+.0f'|format(t.unreal_pct) }}%{% else %}—{% endif %}</td>
       <td>{% if t.score_at_entry is not none %}<span class="score">{{ '%.0f'|format(t.score_at_entry) }}</span>{% endif %}</td></tr>{% endfor %}
     </tbody></table>{% endif %}
   </section>
   <section class="panel"><h2>Closed <span class="sub">realized SOL</span></h2>
     {% if not closed %}<div class="empty">None closed.</div>{% else %}
-    <table><thead><tr><th>Coin</th><th>PnL SOL</th><th>Return</th><th>Hold</th><th>Exit</th><th>Score</th></tr></thead><tbody>
+    <table><thead><tr><th>Coin</th><th>PnL SOL</th><th>Return</th><th>Hold</th><th>Exit</th><th>Size why</th><th>Score</th></tr></thead><tbody>
     {% for t in closed %}<tr><td><a href="/coin/{{ t.mint }}"><b>{{ t.mint[:4] }}…</b></a></td>
       <td class="mono {{ 'lime' if (t.pnl_sol_after_fees or 0) >= 0 else 'red' }}">{{ '%+.3f'|format(t.pnl_sol_after_fees or 0) }}</td>
       <td class="{{ 'lime' if (t.pnl_pct_after_fees or 0) >= 0 else 'red' }}">{% if t.pnl_pct_after_fees is not none %}{{ '%+.0f'|format(t.pnl_pct_after_fees) }}%{% else %}—{% endif %}</td>
       <td class="mono">{{ t.hold_time_s or '' }}</td><td class="muted">{{ t.exit_reason or '' }}</td>
+      <td class="faint">{% if t.sizing %}{{ t.sizing.binding }} · traders {{ t.sizing.trader_count or 0 }}{% endif %}</td>
       <td>{% if t.score_at_entry is not none %}<span class="score">{{ '%.0f'|format(t.score_at_entry) }}</span>{% endif %}</td></tr>{% endfor %}
     </tbody></table>{% endif %}
   </section>
 </div>
+{% if runs %}
+<section class="panel"><h2>Runs</h2>
+  <table><thead><tr><th>Run</th><th>Trades</th><th>ROI</th><th>Max DD</th><th>Win</th><th>Why it ended</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td class="mono">{{ r.run_id }}</td><td>{{ r.trade_count }}</td>
+    <td>{% if r.roi is not none %}{{ '%+.1f'|format(r.roi * 100) }}%{% else %}—{% endif %}</td>
+    <td>{% if r.max_drawdown is not none %}{{ '%.0f'|format(r.max_drawdown * 100) }}%{% else %}—{% endif %}</td>
+    <td>{% if r.win_rate is not none %}{{ '%.0f'|format(r.win_rate * 100) }}%{% else %}—{% endif %}</td>
+    <td class="muted">{{ r.reason }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
 {% endblock %}

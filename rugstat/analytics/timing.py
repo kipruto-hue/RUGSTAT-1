@@ -213,17 +213,32 @@ def excursions(trade: dict, snapshots: list[dict] | None) -> dict:
     return {"mfe_pct": mfe, "mae_pct": mae, "mae_known": mae is not None}
 
 
+def _cohort_stats(rows: list[dict]) -> dict:
+    n = len(rows)
+    if n < MIN_N:
+        return {"n": n, "insufficient": True, "win_rate": None, "median_multiple": None, "volatility": None}
+    multiples = [r["multiple"] for r in rows if r.get("multiple")]
+    wins = sum(1 for r in rows if r.get("win"))
+    mean = sum(multiples) / len(multiples) if multiples else None
+    vol = None
+    if multiples and mean is not None:
+        vol = math.sqrt(sum((m - mean) ** 2 for m in multiples) / len(multiples))
+    return {"n": n, "insufficient": False, "win_rate": wins / n, "median_multiple": median(multiples), "volatility": vol}
+
+
 def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list[dict] | None = None,
                  profiles: dict | None = None, snapshots: list[dict] | None = None, now_ms: int = 0,
                  date_from_ms: int | None = None, date_to_ms: int | None = None,
                  profitable_only: bool = True, min_trades_per_month: float = 30,
-                 min_win_rate: float = 0.0) -> dict:
+                 min_win_rate: float = 0.0, ten_k_only: bool = True, run_id: str | None = None) -> dict:
     """Timing report for closed trades of tracked wallets, plus a paper overlay."""
     from rugstat.backfill.rounds import build_rounds
 
     launches = {c["mint"]: c.get("launch_utc_ms") for c in coins if c.get("mint") and c.get("launch_utc_ms")}
     profiles = profiles or {}
     paper_trades = paper_trades or []
+    if run_id:
+        paper_trades = [t for t in paper_trades if t.get("engine_run_id") == run_id]
     closed = build_rounds(whale_trades or [])
 
     rows = []
@@ -252,6 +267,8 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
             "entry_min": delay, "exit_min": exit_delay, "hold_min": hold_min,
             "multiple": multiple, "size_sol": float(cost or 0), "pnl_sol": pnl, "return": ret,
             "win": pnl is not None and pnl > 0, "series": "trader",
+            "mcap_at_entry": pos.get("mcap_at_entry") if pos.get("mcap_at_entry") is not None else pos.get("entry_mcap_usd"),
+            "crossed_10k_utc_ms": pos.get("crossed_10k_utc_ms"),
         })
 
     by_wallet: dict[str, list[dict]] = {}
@@ -283,11 +300,18 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
 
     kept = {m["wallet"] for m in included}
     chosen = [r for r in rows if r["wallet"] in kept and r["entry_min"] is not None]
-    plotable = [r for r in chosen if r["multiple"] is not None and r["multiple"] > 0]
+    with_multiple = [r for r in chosen if r["multiple"] is not None and r["multiple"] > 0]
+    above = [r for r in with_multiple if r.get("mcap_at_entry") is not None and float(r["mcap_at_entry"]) >= 10000]
+    below = [r for r in with_multiple if r.get("mcap_at_entry") is not None and float(r["mcap_at_entry"]) < 10000]
+    plotable = above if ten_k_only else with_multiple
 
     def point(r):
+        since = None
+        if r.get("crossed_10k_utc_ms") and r.get("entry_ms") and int(r["entry_ms"]) >= int(r["crossed_10k_utc_ms"]):
+            since = (int(r["entry_ms"]) - int(r["crossed_10k_utc_ms"])) / 60000
         return {"x": r["entry_min"], "y": r["multiple"], "exit_min": r["exit_min"], "hold_min": r["hold_min"],
-                "size_sol": r["size_sol"], "wallet": r["wallet"], "mint": r["mint"], "series": "trader"}
+                "size_sol": r["size_sol"], "wallet": r["wallet"], "mint": r["mint"], "series": "trader",
+                "since_10k_min": since}
 
     points = [point(r) for r in plotable]
     paper_points = []
@@ -365,6 +389,8 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
             "min_win_rate": min_win_rate,
             "date_from_ms": date_from_ms,
             "date_to_ms": date_to_ms,
+            "ten_k_only": ten_k_only,
+            "run_id": run_id,
         },
         "population": {
             "traders": len(included),
@@ -389,6 +415,12 @@ def build_report(whale_trades: list[dict], coins: list[dict], paper_trades: list
                 "label": None if best_entry.get("insufficient") else f"{best_entry['p25']:.2f}x–{best_entry['p75']:.2f}x" if best_entry.get("p25") is not None else None,
             },
         },
+        "comparison_10k": {"below": _cohort_stats(below), "above": _cohort_stats(above)},
+        "scatter_since_10k": {"points": [{"x": p["since_10k_min"], "y": p["y"], "hold_min": p["hold_min"],
+                                          "size_sol": p["size_sol"], "series": "trader"}
+                                         for p in points if p.get("since_10k_min") is not None],
+                              "n": sum(1 for p in points if p.get("since_10k_min") is not None),
+                              "y_scale": "log"},
         "scatter_multiple": {"points": points, "paper": paper_points, "median_line": median_line, "n": n,
                              "y_scale": "log", "y_min": 1, "y_note": "1x to 100x+"},
         "scatter_time": {"points": [{"x": p["x"], "y": p["exit_min"], "hold_min": p["hold_min"], "size_sol": p["size_sol"],

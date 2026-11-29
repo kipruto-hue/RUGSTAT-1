@@ -6,6 +6,7 @@
   <label class="muted">Min win <input name="win" value="{{ report.filters.min_win_rate }}" style="width:64px"></label>
   <label class="muted">From <input name="start" value="{{ start }}" placeholder="YYYY-MM-DD" style="width:120px"></label>
   <label class="muted">To <input name="end" value="{{ end }}" placeholder="YYYY-MM-DD" style="width:120px"></label>
+  <select name="tenk"><option value="1" {{ 'selected' if report.filters.ten_k_only }}>10K+ only</option><option value="0" {{ 'selected' if not report.filters.ten_k_only }}>All mcaps</option></select>
   <button class="btn" type="submit">Apply</button>
   <span class="lime" style="margin-left:auto">{{ report.population.traders }} traders · {{ report.population.trades }} trades</span>
 </form>
@@ -36,10 +37,22 @@
   <section class="panel"><h2>Entry time vs exit multiple <span class="sub">y log 1x–100x+ · n={{ report.scatter_multiple.n }}</span></h2>
     <div class="legend"><span><i class="sw" style="background:#86efac"></i>short hold</span><span><i class="sw" style="background:#fbbf24"></i>long hold / paper</span><span>size = SOL</span><span>line = binned median</span></div>
     <svg id="scatter-multiple" class="chart"></svg></section>
+  <section class="panel"><h2>Time since $10K vs multiple <span class="sub">n={{ report.scatter_since_10k.n }}</span></h2>
+    {% if report.scatter_since_10k.n < report.min_n %}<div class="empty"><b>Not enough data</b>n={{ report.scatter_since_10k.n }} · need {{ report.min_n }}</div>{% endif %}
+    <svg id="scatter-since" class="chart"></svg></section>
   <section class="panel"><h2>Entry time vs exit time <span class="sub">minutes after launch</span></h2>
     <div class="legend"><span>separate card</span></div>
     <svg id="scatter-time" class="chart"></svg></section>
 </div>
+<section class="panel"><h2>Sub-$10K vs $10K+</h2>
+  <table><thead><tr><th></th><th>n</th><th>Win rate</th><th>Median multiple</th><th>Volatility</th></tr></thead><tbody>
+  {% for label, row in (('Sub-10K', report.comparison_10k.below), ('10K+', report.comparison_10k.above)) %}
+  <tr><td>{{ label }}</td><td>{{ row.n }}</td>
+    {% if row.insufficient %}<td colspan="3">Not enough data</td>
+    {% else %}<td>{{ '%.0f'|format(row.win_rate * 100) }}%</td><td>{{ '%.2f'|format(row.median_multiple) }}x</td><td>{{ '%.2f'|format(row.volatility or 0) }}</td>{% endif %}
+  </tr>{% endfor %}
+  </tbody></table>
+</section>
 <div class="grid-3">
   <section class="panel"><h2>Entry delay <span class="sub">n={{ report.entry_hist.n }}</span></h2>
     {% if report.entry_hist.insufficient %}<div class="empty"><b>Not enough data</b>n={{ report.entry_hist.n }} · need {{ report.min_n }}</div>{% endif %}

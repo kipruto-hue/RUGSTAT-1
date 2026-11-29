@@ -11,7 +11,9 @@ wallet*.json
 secrets/
 
 # --- data / runtime ---
-data/
+data/*
+!data/seed/
+!data/seed/**
 *.dump
 *.sql.gz
 *.log

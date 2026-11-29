@@ -52,6 +52,8 @@ def _to_row(clean: dict) -> dict:
         "quality": clean.get("quality") or "ok",
         "quality_reason": clean.get("quality_reason"),
         "coin_age_s": clean.get("coin_age_s"),
+        "mcap_at_entry": clean.get("mcap_at_entry"),
+        "crossed_10k_utc_ms": clean.get("crossed_10k_utc_ms"),
         "source": clean.get("source") or "helius",
         "is_callout": False,
     }
@@ -68,6 +70,9 @@ async def backfill_wallet(storage, client: HeliusClient, wallet: dict, *, days: 
         report["pages"] += 1
         archive_page(archive_root, address, page)
         if not page:
+            current = storage.get_latest("tracked_wallets", {"wallet": address}) or wallet
+            storage.upsert("tracked_wallets", {**current, "wallet": address, "backfilled": True,
+                                               "backfill_before": cursor, "ts_utc_ms": None, "local_ts": None})
             break
         candidates = []
         for tx in page:
@@ -80,16 +85,23 @@ async def backfill_wallet(storage, client: HeliusClient, wallet: dict, *, days: 
         report["rows_dropped"] += one["rows_dropped"]
         for reason, count in one["reasons"].items():
             report["reasons"][reason] = report["reasons"].get(reason, 0) + count
+        from rugstat.common.mcap10k import annotate_trade, stamp_coin
+
         for row in kept:
+            coin = storage.get_latest("coins", {"mint": row["mint"]})
+            annotate_trade(row, coin)
+            if row.get("mcap_at_entry") is not None and row.get("block_utc_ms") is not None:
+                stamp_coin(storage, row["mint"], row["mcap_at_entry"], row["block_utc_ms"])
             storage.upsert("whale_trades", _to_row(row))
         oldest = page[-1]
         cursor = oldest.get("signature")
+        ts = oldest.get("timestamp")
+        finished = (not ts) or int(float(ts) * 1000) < cutoff or len(page) < client.limit
         current = storage.get_latest("tracked_wallets", {"wallet": address}) or wallet
         storage.upsert("tracked_wallets", {**current, "wallet": address, "backfill_before": cursor,
-                                           "backfilled": True, "ts_utc_ms": None, "local_ts": None})
-        wallet = {**wallet, "backfill_before": cursor}
-        ts = oldest.get("timestamp")
-        if not ts or int(float(ts) * 1000) < cutoff or len(page) < client.limit:
+                                           "backfilled": finished, "ts_utc_ms": None, "local_ts": None})
+        wallet = {**current, "backfill_before": cursor, "backfilled": finished}
+        if finished:
             break
     return report
 

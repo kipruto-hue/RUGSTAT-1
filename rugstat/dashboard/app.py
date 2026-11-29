@@ -30,7 +30,9 @@ from rugstat.scorer.scorer import RULES
 from rugstat.storage.base import open_storage
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-EDITABLE = ["paper_size_sol", "paper_bankroll_sol", "paper_starting_balance_usd", "sizing_mode", "auto_pct_of_equity", "auto_max_sol",
+EDITABLE = ["paper_size_sol", "paper_bankroll_sol", "paper_starting_balance_usd", "paper_min_entry_mcap_usd",
+            "daily_loss_limit_enabled", "sizing_mode", "paper_max_total_exposure_pct", "paper_max_single_trade_pct",
+            "paper_max_liquidity_pct", "auto_pct_of_equity", "auto_max_sol",
             "max_open_positions", "daily_loss_limit_pct", "max_consecutive_losses", "alert_threshold",
             "high_conviction", "weights_auto_apply"]
 
@@ -91,6 +93,8 @@ def create_app(storage=None) -> FastAPI:
             "account": _read_account(),
             "status": status,
         }
+        shell.update(ctx)
+        return TEMPLATES.TemplateResponse(request, name, shell)
 
     def _read_account():
         path = cfg.data_dir / "paper_account.json"
@@ -105,9 +109,8 @@ def create_app(storage=None) -> FastAPI:
         curve = data.get("equity_curve") or []
         equity = float(curve[-1]["equity_usd"]) if curve else cash
         roi = (equity - start) / start if start else None
-        return {"cash_usd": cash, "equity_usd": equity, "roi": roi, "starting_usd": start}
-        shell.update(ctx)
-        return TEMPLATES.TemplateResponse(request, name, shell)
+        return {"cash_usd": cash, "equity_usd": equity, "roi": roi, "starting_usd": start,
+                "run_id": data.get("run_id")}
 
     def gate_latest():
         rows = st.latest_all("gate_status")
@@ -127,15 +130,16 @@ def create_app(storage=None) -> FastAPI:
 
     @app.get("/timing", response_class=HTMLResponse)
     def timing(request: Request, profitable: str = "1", per_month: float = 30, win: float = 0,
-               start: str = "", end: str = ""):
-        report = _timing(profitable, per_month, win, start, end)
+               start: str = "", end: str = "", tenk: str = "1", run: str = ""):
+        report = _timing(profitable, per_month, win, start, end, tenk, run)
         return page(request, "timing.html", active="timing", report=report, start=start, end=end)
 
     @app.get("/api/timing")
-    def api_timing(profitable: str = "1", per_month: float = 30, win: float = 0, start: str = "", end: str = ""):
-        return _timing(profitable, per_month, win, start, end)
+    def api_timing(profitable: str = "1", per_month: float = 30, win: float = 0, start: str = "", end: str = "",
+                   tenk: str = "1", run: str = ""):
+        return _timing(profitable, per_month, win, start, end, tenk, run)
 
-    def _timing(profitable, per_month, win, start, end):
+    def _timing(profitable, per_month, win, start, end, tenk="1", run=""):
         def ms(text):
             text = (text or "").strip()
             if not text:
@@ -145,7 +149,9 @@ def create_app(storage=None) -> FastAPI:
             return parse_local(text if "T" in text else text + "T00:00:00")
         return timing_for(st, date_from_ms=ms(start), date_to_ms=ms(end),
                           profitable_only=str(profitable) not in ("0", "false", ""),
-                          min_trades_per_month=per_month, min_win_rate=win)
+                          min_trades_per_month=per_month, min_win_rate=win,
+                          ten_k_only=str(tenk) not in ("0", "false", ""),
+                          run_id=run or None)
 
     @app.get("/traders", response_class=HTMLResponse)
     def traders(request: Request):
@@ -216,7 +222,8 @@ def create_app(storage=None) -> FastAPI:
 
     @app.get("/paper", response_class=HTMLResponse)
     def paper(request: Request):
-        rid = ctl.get("engine_run_id")
+        acct_now = _read_account()
+        rid = (acct_now or {}).get("run_id") or ctl.get("engine_run_id")
         trades = [t for t in st.latest_all("paper_trades") if t.get("engine_run_id") == rid]
         now = now_ms()
         opens = []
@@ -236,8 +243,17 @@ def create_app(storage=None) -> FastAPI:
         summ = {"closed": len(longs), "wins": sum(1 for t in longs if (t.get("pnl_sol_after_fees") or 0) > 0),
                 "pnl": sum(t.get("pnl_sol_after_fees") or 0 for t in longs), "failed": len(failed),
                 "short_n": len(shorts), "short_wins": sum(1 for t in shorts if (t.get("pnl_sol_after_fees") or 0) > 0)}
+        from rugstat.paper.risk import describe
+
+        acct = _read_account()
+        rid = (acct or {}).get("run_id") or ctl.get("engine_run_id")
+        sol = None
+        prices = [r for r in st.latest_all("sol_prices") if r.get("sol_usd")]
+        if prices:
+            sol = float(sorted(prices, key=lambda r: r.get("ts_utc_ms") or 0)[-1]["sol_usd"])
+        equity = (acct or {}).get("equity_usd")
         return page(request, "paper.html", active="paper", opens=opens, closed=longs[:200], shorts=shorts[:100],
-                    summ=summ, rid=rid)
+                    summ=summ, rid=rid, risk=describe(cfg, ctl.all(), sol, equity), runs=_paper_runs())
 
     @app.get("/wallets", response_class=HTMLResponse)
     def wallets(request: Request):
@@ -252,6 +268,18 @@ def create_app(storage=None) -> FastAPI:
                     imported=request.query_params.get("imported"), errors=request.query_params.get("errors"),
                     quality=_quality(), backfill_error=request.query_params.get("backfill_error"))
 
+    def _paper_runs() -> list:
+        folder = cfg.data_dir / "paper_runs"
+        rows = []
+        if folder.exists():
+            for path in sorted(folder.glob("*.json")):
+                try:
+                    rows.append(json.loads(path.read_text(encoding="utf-8")))
+                except ValueError:
+                    continue
+        rows.sort(key=lambda r: r.get("ended_utc_ms") or 0, reverse=True)
+        return rows
+
     def _quality() -> dict:
         rows = st.latest_all("whale_trades")
         flagged = sum(1 for r in rows if r.get("quality") == "flagged")
@@ -262,9 +290,17 @@ def create_app(storage=None) -> FastAPI:
                 last = json.loads(path.read_text(encoding="utf-8"))
             except ValueError:
                 last = {}
-        return {"rows": len(rows), "flagged": flagged, "last_ms": last.get("finished_utc_ms"),
+        from rugstat.tracker.credits import CreditLedger, credit_plan
+
+        n = len(st.latest_all("tracked_wallets")) or 337
+        plan = credit_plan(n, float(cfg.get("collector.wallet_poll_s", 20)),
+                           monthly=float(cfg.get("helius_backfill.monthly_credit_budget", 1_000_000)),
+                           reserve=float(cfg.get("helius_backfill.backfill_credit_reserve", 250_000)))
+        ledger = CreditLedger(cfg.data_dir / "status" / "helius_credits.json", plan["monthly_budget"])
+        return {"rows": len(rows), "flagged": flagged, "last_ms": last.get("finished_utc_ms") or last.get("ts"),
                 "credits": last.get("credits_estimate"), "reasons": last.get("reasons") or {},
-                "status": last.get("status")}
+                "status": last.get("status"), "plan": plan, "spent": ledger.spent,
+                "account_trades": False}
 
     @app.post("/wallets/backfill")
     def wallets_backfill(days: int = Form(30)):

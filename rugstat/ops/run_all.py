@@ -16,7 +16,7 @@ from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_bus
 from rugstat.common.durable import shutdown_all
 
 DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper",
-           "wallet-tracker"]
+           "wallet-tracker", "backfill-worker"]
 
 
 def run_all(only: list[str] | None = None) -> int:

@@ -27,6 +27,7 @@ class PaperAccount:
             "equity_curve": [],
             "day": None,
             "day_start_equity_usd": starting,
+            "started_utc_ms": now_ms(),
         }
 
     def _load(self) -> dict:

@@ -30,7 +30,7 @@ class Coin:
     __slots__ = ("mint", "creator", "curve", "launch_ms", "init_tokens", "init_sol", "tier", "token_program",
                  "supply", "decimals", "auth_checked", "mint_auth", "freeze_auth", "complete", "hist",
                  "next_curve_ms", "next_dex_ms", "next_rug_ms", "next_holders_ms", "next_dev_ms",
-                 "dev_balance", "early_done", "last_dex", "rug_missing", "name", "symbol", "price10_ref")
+                 "dev_balance", "early_done", "last_dex", "rug_missing", "name", "symbol", "price10_ref", "stage")
 
     def __init__(self, mint, creator=None, curve=None, launch_ms=None, init_tokens=0.0, init_sol=0.0):
         self.mint, self.creator = mint, creator
@@ -52,6 +52,7 @@ class Coin:
         self.rug_missing = False
         self.name = self.symbol = None
         self.price10_ref = None   # first price seen (for 5x runner detection)
+        self.stage = None
 
     def age_s(self) -> float:
         return (now_ms() - self.launch_ms) / 1000
@@ -220,6 +221,11 @@ class Collector:
             "v_tokens_in_curve": cv["v_tokens"], "curve_complete": cv.get("complete"),
             "price_change_5m_pct": pc5})
         self.stats["snapshots"] += 1
+        if mcap is not None:
+            from rugstat.common.mcap10k import stamp_coin
+            updated = stamp_coin(self.st, c.mint, mcap, ts)
+            if updated and updated.get("stage"):
+                c.stage = updated.get("stage")
         if cv.get("complete") and not c.complete:
             c.complete = True
         if c.price10_ref is None and c.age_s() <= 600:
@@ -415,6 +421,9 @@ class Collector:
             "price_change_1h_pct": (p.get("priceChange") or {}).get("h1"), "curve_complete": c.complete})
         c.last_dex = p
         self.stats["snapshots"] += 1
+        if mc is not None:
+            from rugstat.common.mcap10k import stamp_coin
+            stamp_coin(self.st, c.mint, mc, now_ms())
         if p.get("dexId") and p.get("dexId") != "pumpfun" and not c.complete:
             c.complete = True
 
@@ -612,17 +621,36 @@ class Collector:
             self.wallets[w] = r
 
     async def wallet_loop(self):
+        """One wallet per gap. Skips while the wallet-tracker process heartbeat is fresh so credits are not spent twice."""
+        from rugstat.storage.base import open_storage
+        from rugstat.tracker.poll import FreePoller
+        from rugstat.wallets.seed import import_seed
+
+        poller = FreePoller(self.cfg, self.st, self.rpc, on_buy=lambda mint: self.promote(mint, "tracked_wallet_buy"))
+        seeded = False
+        index = 0
         while not self.stop.is_set():
             try:
+                if not seeded:
+                    import_seed(open_storage("backfill"))
+                    seeded = True
                 self.load_wallets()
-                for w, info in list(self.wallets.items()):
-                    await self.poll_wallet(w, info)
+                n = max(len(self.wallets), 1)
+                gap = poller.gap_s(n)
+                if poller.tracker_live(gap):
+                    await asyncio.sleep(gap)
+                    continue
+                keys = list(self.wallets)
+                if keys:
+                    w = keys[index % len(keys)]
+                    index += 1
+                    await poller.poll_wallet(w, self.wallets[w])
             except BudgetExceeded as e:
                 self.err("wallet_budget", e)
                 await asyncio.sleep(60)
             except Exception as e:
                 self.err("wallet", e)
-            await asyncio.sleep(self.c.get("wallet_poll_s", 20))
+            await asyncio.sleep(poller.gap_s(max(len(self.wallets), 1)))
 
     async def poll_wallet(self, w: str, info: dict) -> int:
         last = info.get("last_signature")

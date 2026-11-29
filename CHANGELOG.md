@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3
+
+- Paper daily loss limit is off unless `paper.daily_loss_limit_enabled` is true. Loss streaks are logged and do not stop paper. Pause still stops it. The live trader lock is unchanged.
+- When cash cannot cover the next paper entry, the run is archived under `data/paper_runs/` and a new run starts at `paper.starting_balance_usd` ($1,000). Paper P&L lists past runs.
+- Bundled wallet seed in `data/seed/` (337 addresses). Startup import is idempotent and does not overwrite wallets you already added. `python -m rugstat wallets-status` prints counts and whether the poller heartbeat is fresh.
+- `run-all` starts `wallet-tracker` and `backfill-worker`. The tracker does not use PumpPortal `subscribeAccountTrade` (paid; `subscribe_account_trades` stays false). It rotates Helius `getSignaturesForAddress` plus one enhanced parse for new signatures, planned to stay inside about 1,000,000 credits/month. The estimate is on the Wallets data-quality panel.
+- Paper entries require market cap ≥ `paper.min_entry_mcap_usd` ($10,000). Coins under that are still logged and scored, tagged `pre_10k`, and not paper-traded. Coins and tracked trades store `mcap_at_entry` and `crossed_10k_utc_ms`. Timing Lab defaults to 10K+ and compares sub-10K vs 10K+ (n shown; not enough data below 30). A small momentum and structure bonus applies while a coin is holding above $10K. Gate logic is unchanged.
+- Default paper sizing is `conviction` (not a fixed 0.14 SOL). Score 70–77 is 3–5% of equity, 78–84 is 6–10%, 85+ is 10–15%, then trader quality, a $10K hold, and buy pressure can raise it and weak structure or thin liquidity can lower it. Caps: `paper.max_single_trade_pct` 15, `paper.max_total_exposure_pct` 50, `paper.max_liquidity_pct` 2 of pool liquidity. The factor breakdown is stored on the trade and shown on the row and the Risk card. Manual and auto remain selectable.
+- Pump.fun callouts: official Developer API `GET /v1/home-feed/new` (scope `content.read`) is wired and off until `sources.pumpfun_api.enabled` and `PUMPFUN_API_KEY`. There is no keyless public feed and the site is not scraped. The scorer records caller count with weight 0.
+
 ## 1.0.2
 
 - Helius wallet-history backfill (`python -m rugstat backfill-wallets`) for tracked traders: SWAP history, pump.fun and PumpSwap, resume cursor, 5 requests/second by default, backoff on 429.

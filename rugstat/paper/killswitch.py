@@ -1,7 +1,14 @@
-"""Kill switch: control.paused, daily loss limit, or N consecutive losses."""
+"""Kill switch: pause, and the paper daily-loss limit when that limit is turned on.
+
+A loss streak is logged and does not stop paper. The live trader lock is untouched.
+"""
 from __future__ import annotations
 
+import logging
+
 from rugstat.common.time import local_day, now_ms
+
+log = logging.getLogger("rugstat.paper.killswitch")
 
 
 def closed_trades(trades: list[dict], run_id: str) -> list[dict]:
@@ -33,12 +40,14 @@ def check(ctl: dict, trades: list[dict], now: int | None = None) -> tuple[bool, 
     closed = closed_trades(trades, ctl.get("engine_run_id", "run-0001"))
     reset = int(ctl.get("kill_reset_utc_ms") or 0)   # "resume" on the dashboard restarts the counters
     closed = [t for t in closed if (t.get("exit_utc_ms") or 0) > reset]
-    bankroll = float(ctl.get("paper_bankroll_sol", 1.4))
-    limit = bankroll * float(ctl.get("daily_loss_limit_pct", 20)) / 100
-    dp = day_pnl(closed, now)
-    if dp <= -limit:
-        return True, f"daily_loss_limit ({dp:.4f} SOL <= -{limit:.4f})"
+    if ctl.get("daily_loss_limit_enabled"):
+        bankroll = float(ctl.get("paper_bankroll_sol", 1.4))
+        limit = bankroll * float(ctl.get("daily_loss_limit_pct", 20)) / 100
+        dp = day_pnl(closed, now)
+        if dp <= -limit:
+            return True, f"daily_loss_limit ({dp:.4f} SOL <= -{limit:.4f})"
     cl = consecutive_losses(closed)
-    if cl >= int(ctl.get("max_consecutive_losses", 5)):
-        return True, f"consecutive_losses ({cl})"
+    limit_n = int(ctl.get("max_consecutive_losses", 5))
+    if cl >= limit_n:
+        log.info("paper loss streak %s (counter %s) — not stopping", cl, limit_n)
     return False, ""

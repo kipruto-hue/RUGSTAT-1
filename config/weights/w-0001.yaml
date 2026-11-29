@@ -8,6 +8,7 @@ weights:
   narrative_match: 10
   momentum: 5
   liquidity: 5
+  callout_signal: 0
 params:
   whale_base: {large_whale: 0.70, medium_ultra_sniper: 0.60, other: 0.35, excluded: 0.0}
   callout_boost: 0.15
@@ -27,3 +28,4 @@ params:
   overextended_pc5: 150
   liq_lo: 10000
   liq_hi: 50000
+  callout_full_unique: 5

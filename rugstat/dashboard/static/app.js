@@ -90,6 +90,7 @@
   var timing = json("timing-data");
   if (timing) {
     scatter("scatter-multiple", timing.scatter_multiple, "log");
+    if (timing.scatter_since_10k) scatter("scatter-since", timing.scatter_since_10k, "log");
     var time = timing.scatter_time || {};
     time.median_line = [];
     scatter("scatter-time", time, "linear");

@@ -1,13 +1,16 @@
-"""pump.fun Developer API plug-in - DISABLED until Erick's application is approved.
+"""pump.fun Developer API plug-in. Off until a key is approved.
 
-Turns on only when PUMPFUN_API_KEY is set AND sources.pumpfun_api.enabled is true AND a base_url
-from the official docs is configured. It never loads pump.fun web pages (ToS).
-Adds: callouts feed -> callout_events; PnL leaderboard wallets -> discovery candidates.
-Respects the API limits (default 2 req/s, 50,000/day) via the budget guard.
+Official docs (https://docs.pump.fun, content.read): GET /home-feed/new is the
+global new-callouts feed. Every request needs a bearer key. This module never
+loads pump.fun web pages.
 """
 from __future__ import annotations
 
 import os
+
+from rugstat.ingest.callout_parse import feed_rows, normalize_callout
+
+DOCUMENTED_BASE = "https://api.pump.fun/v1"
 
 
 class PumpfunApi:
@@ -15,7 +18,10 @@ class PumpfunApi:
         self.cfg, self.http = cfg, http
         self.key = os.environ.get("PUMPFUN_API_KEY", "").strip()
         self.base = (cfg.get("sources.pumpfun_api.base_url") or "").rstrip("/")
-        self.paths = cfg.get("sources.pumpfun_api.paths", {"callouts": "/callouts", "leaderboard": "/leaderboard/pnl"})
+        self.paths = cfg.get("sources.pumpfun_api.paths", {
+            "callouts": "/home-feed/new",
+            "leaderboard": "/leaderboard/pnl",
+        })
 
     @property
     def enabled(self) -> bool:
@@ -28,12 +34,17 @@ class PumpfunApi:
                                    headers={"Authorization": f"Bearer {self.key}"})
 
     async def callouts(self, since_ms: int) -> list[dict]:
-        j = await self._get(self.paths["callouts"], since=since_ms)
+        chain = self.cfg.get("sources.pumpfun_api.callout_chain", "solana")
+        j = await self._get(self.paths.get("callouts", "/home-feed/new"), chain=chain, pageSize=25)
         out = []
-        for c in (j or {}).get("data", j or []) if j else []:
-            out.append({"source": "pumpfun_api", "source_id": str(c.get("id")), "poster_wallet": c.get("wallet"),
-                        "poster_user_id": c.get("userId"), "mint": c.get("mint"), "text": c.get("text"),
-                        "posted_utc_ms": c.get("createdAt") or c.get("timestamp")})
+        for raw in feed_rows(j):
+            row = normalize_callout(raw)
+            if not row:
+                continue
+            posted = row.get("posted_utc_ms")
+            if posted is not None and int(posted) < int(since_ms):
+                continue
+            out.append(row)
         return out
 
     async def leaderboard_wallets(self) -> list[str]:

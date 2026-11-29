@@ -7,6 +7,10 @@
     <div><span>Flagged</span><b>{{ quality.flagged }}</b></div>
     <div><span>Last backfill</span><b>{% if quality.last_ms %}<span data-ms="{{ quality.last_ms }}"></span>{% else %}never{% endif %}</b></div>
     <div><span>Helius credits (estimate)</span><b>{{ quality.credits if quality.credits is not none else '—' }}</b></div>
+    <div><span>Plan / month</span><b>{{ quality.plan.total_credits_month }} / {{ quality.plan.monthly_budget }}</b></div>
+    <div><span>Spent this month</span><b>{{ '%.0f'|format(quality.spent) }}</b></div>
+    <div><span>Poll gap</span><b>{{ quality.plan.gap_s }}s · rotation {{ '%.0f'|format(quality.plan.rotation_s / 60) }} min</b></div>
+    <div><span>Account-trade stream</span><b>off</b></div>
   </div>
   {% if quality.reasons %}<p class="faint">Dropped: {{ quality.reasons }}</p>{% endif %}
   <form method="post" action="/wallets/backfill" style="margin-top:8px">

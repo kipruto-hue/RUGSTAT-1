@@ -9,6 +9,8 @@
   python -m rugstat reset-paper             # new engine_run_id (old paper trades stay stored)
   python -m rugstat backfill-wallets [--days 30] [--wallet ADDR]
   python -m rugstat wallet-tracker          # PumpPortal account trades; Helius fills gaps
+  python -m rugstat backfill-worker         # steady 30-day Helius backfill, resumable
+  python -m rugstat wallets-status          # tracked count, backfill progress, tracker subscription
 
 The P7 Rust trader is separate: see trader/ and README 'Live trading (P7)'.
 """
@@ -31,6 +33,7 @@ SERVICES = {
     "dashboard": "rugstat.dashboard.app",
     "gatekeeper": "rugstat.gatekeeper.gatekeeper",
     "wallet-tracker": "rugstat.tracker.live",
+    "backfill-worker": "rugstat.backfill.worker",
 }
 
 
@@ -114,6 +117,19 @@ def main(argv=None) -> int:
         for f in sorted(d.glob("*.json")) if d.exists() else []:
             j = json.loads(f.read_text(encoding="utf-8"))
             print(f"  [{f.stem}] {int((now_ms() - j.get('ts', 0)) / 1000)} s ago")
+        return 0
+    if a.command == "wallets-status":
+        from rugstat.common.config import load_config
+        from rugstat.storage.base import open_storage
+        from rugstat.wallets.seed import import_seed, wallet_status
+
+        cfg = load_config()
+        st = open_storage("backfill")
+        seeded = import_seed(st)
+        status = wallet_status(st, cfg.data_dir / "status")
+        print(f"tracked={status['tracked']} with_trades={status['with_trades']} backfilled={status['backfilled']}")
+        print(f"last_trade_ms={status['last_trade_ms']} tracker_subscribed={status['tracker_subscribed']}")
+        print(f"seed_added={seeded['added']} seed_already_present={seeded['present']} seed_invalid={seeded['invalid']}")
         return 0
     if a.command == "backfill-wallets":
         from rugstat.backfill.runner import print_report, run_backfill

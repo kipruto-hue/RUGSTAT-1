@@ -59,6 +59,7 @@ _t("coins", [
     ("token_program", "text"), ("bonding_curve", "text"), ("pool", "text"),
     ("graduated_utc_ms", "bigint"), ("metadata_uri", "text"), ("source", "text"),
     ("eval_tier", "smallint"), ("supply_tokens", "numeric"), ("decimals", "smallint"), ("description", "text"),
+    ("crossed_10k_utc_ms", "bigint"), ("stage", "text"),
 ], key=["mint"], keyed=True, indexes=[["launch_utc_ms"], ["creator"]])
 
 _t("snapshots", [
@@ -80,6 +81,7 @@ _t("whale_trades", [
     ("is_callout", "boolean"), ("callout_event_id", "uuid"), ("position_id", "text"),
     ("hold_duration_seconds", "int"), ("realized_pnl_sol", "numeric"), ("fees_sol", "numeric"), ("source", "text"),
     ("slot", "bigint"), ("venue", "text"), ("quality", "text"), ("quality_reason", "text"), ("coin_age_s", "int"),
+    ("mcap_at_entry", "numeric"), ("crossed_10k_utc_ms", "bigint"),
 ], key=["signature", "wallet", "mint"], uniques=[["signature", "wallet", "mint"]], keyed=True,
    indexes=[["wallet", "block_utc_ms"], ["mint", "block_utc_ms"]])
 
@@ -100,6 +102,7 @@ _t("scores", [
     ("gates_passed", "boolean"), ("failed_gate", "text"), ("gate_detail", "jsonb"),
     ("whale_signal", "numeric"), ("buy_pressure", "numeric"), ("early_structure", "numeric"),
     ("holder_spread", "numeric"), ("narrative_match", "numeric"), ("momentum", "numeric"), ("liquidity", "numeric"),
+    ("callout_signal", "numeric"),
     ("total_score", "numeric"), ("weights_version", "text"), ("decision", "text"),
     ("mcap_at_score_usd", "numeric"), ("mcap_band", "text"), ("coin_age_s", "int"), ("price_sol", "numeric"),
     ("inputs", "jsonb"),
@@ -117,6 +120,7 @@ _PAPER_COLS = [
     ("peak_pct", "numeric"), ("hold_time_s", "int"),
     ("score_at_entry", "numeric"), ("all_rule_values", "jsonb"), ("weights_version", "text"),
     ("mcap_band", "text"), ("exit_reason", "text"), ("exit_plan", "jsonb"), ("trigger_wallets", "jsonb"),
+    ("sizing", "jsonb"),
 ]
 _t("paper_trades", list(_PAPER_COLS), key=["id"], keyed=True, indexes=[["status", "entry_utc_ms"]])
 _t("live_trades", list(_PAPER_COLS) + [
@@ -134,6 +138,7 @@ _t("callout_events", [
     ("poster_wallet", "text"), ("poster_user_id", "text"), ("poster_x_handle", "text"),
     ("is_tracked", "boolean"), ("mint", "text"), ("ticker_raw", "text"), ("text", "text"),
     ("posted_utc_ms", "bigint"), ("matched_trade_id", "uuid"), ("trade_delta_s", "int"),
+    ("author", "text"), ("position_usd", "numeric"), ("profit_multiple", "numeric"), ("profit_usd", "numeric"),
 ], key=["source", "source_id"], uniques=[["source", "source_id"]], keyed=True, indexes=[["mint", "posted_utc_ms"]])
 
 # ---------------------------------------------------------- supporting tables

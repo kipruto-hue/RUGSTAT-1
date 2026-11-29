@@ -27,9 +27,10 @@ def build_rounds(trades: list[dict]) -> list[dict]:
                     "tokens": tokens,
                     "sol": sol,
                     "entry_ms": _time(row),
-                    "entry_mcap": row.get("mcap_at_trade_usd"),
+                    "entry_mcap": row.get("mcap_at_entry") if row.get("mcap_at_entry") is not None else row.get("mcap_at_trade_usd"),
                     "entry_price": row.get("price_sol"),
                     "entry_age_s": row.get("coin_age_s"),
+                    "crossed_10k_utc_ms": row.get("crossed_10k_utc_ms"),
                 })
                 continue
             remaining = tokens
@@ -66,6 +67,8 @@ def build_rounds(trades: list[dict]) -> list[dict]:
                     "pnl_sol": proceeds - cost - fee,
                     "multiple": multiple,
                     "entry_age_s": lot["entry_age_s"],
+                    "mcap_at_entry": lot["entry_mcap"],
+                    "crossed_10k_utc_ms": lot.get("crossed_10k_utc_ms"),
                     "partial": not closed or remaining > 1e-9,
                     "sell_signature": row.get("signature"),
                 })

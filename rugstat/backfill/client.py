@@ -17,6 +17,11 @@ class HeliusError(RuntimeError):
         self.body = body
 
 
+class HeliusBudget(HeliusError):
+    def __init__(self):
+        super().__init__(429, "monthly credit budget")
+
+
 class Pace:
     def __init__(self, rps: float = 5, sleep=None):
         self.interval = 1.0 / rps if rps > 0 else 0
@@ -38,7 +43,7 @@ class Pace:
 
 
 class HeliusClient:
-    def __init__(self, key: str, *, rps: float = 5, get=None, sleep=None, limit: int = 100):
+    def __init__(self, key: str, *, rps: float = 5, get=None, sleep=None, limit: int = 100, ledger=None):
         if not key:
             raise HeliusError(0, "HELIUS_API_KEY is empty")
         self.key = key
@@ -46,8 +51,11 @@ class HeliusClient:
         self.pace = Pace(rps, sleep)
         self.get = get or _httpx_get
         self.calls = 0
+        self.ledger = ledger
 
     async def transactions(self, address: str, before: str | None = None) -> list[dict]:
+        if self.ledger and not self.ledger.allow(CREDITS_PER_CALL, "enhanced"):
+            raise HeliusBudget()
         params = {"api-key": self.key, "limit": self.limit, "type": "SWAP"}
         if before:
             params["before"] = before
@@ -68,7 +76,9 @@ class HeliusClient:
             if isinstance(body, str):
                 body = json.loads(body)
             if not isinstance(body, list):
-                return []
+                body = []
+            if self.ledger:
+                self.ledger.charge(CREDITS_PER_CALL, "enhanced")
             return body
 
 

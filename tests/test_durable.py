@@ -24,7 +24,7 @@ def test_account_resumes_and_resets_only_on_purpose(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["run_id"] == "run-0002"
 
 
-def test_refuses_entry_when_cash_is_short(make_csv):
+def test_refills_when_cash_is_short(make_csv):
     col = make_csv("collector")
     seed_coin(col)
     col.append("sol_prices", {"id": uuid7(), "sol_usd": 100, "source": "test"})
@@ -33,8 +33,11 @@ def test_refuses_entry_when_cash_is_short(make_csv):
     acct.state["cash_usd"] = 1
     acct.save()
     e._acct = acct
-    assert e.on_alert(alert()) is None
-    assert e.account().cash_usd == 1
+    opened = e.on_alert(alert())
+    assert opened and opened["status"] == "open"
+    assert abs(e.account().cash_usd - (1000 - 0.14 * 100)) < 0.05
+    assert e.run_id() == "run-0002"
+    assert any((e.account_path().parent / "paper_runs").glob("*.json"))
 
 
 def test_sizes_from_equity_when_sol_price_is_logged(make_csv):

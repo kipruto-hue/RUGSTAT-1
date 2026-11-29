@@ -1,4 +1,4 @@
-# RUGSTAT v1.0.2
+# RUGSTAT v1.0.3
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
 (hard gates + 7 weighted rules), paper-trades the good ones with realistic fees/slippage, manages exits, grades outcomes,
@@ -39,8 +39,10 @@ pip install -r requirements.txt
 copy .env.example .env                # optional: put a free HELIUS_API_KEY in .env (recommended)
 python -m pytest -q                   # tests (Postgres tests skip without a DB)
 python -m rugstat backfill-wallets --days 30
-python -m rugstat wallet-tracker      # free PumpPortal account trades; Helius fills gaps
-python -m rugstat run-all             # everything; Ctrl+C stops all services
+python -m rugstat backfill-worker     # steady 30-day backfill, resumable, Helius free tier
+python -m rugstat wallet-tracker      # free Helius signature poll + enhanced parse (not the paid account-trade stream)
+python -m rugstat wallets-status      # tracked count, trades, whether the poller heartbeat is fresh
+python -m rugstat run-all             # collector, tracker, backfill worker, dashboard, and the rest
 ```
 
 Open **http://127.0.0.1:8790** for the dashboard. The port is `dashboard.port` in `config/config.yaml` (default 8790). `RUGSTAT_DASHBOARD_PORT` overrides it. Shortcut script: `.\ops\windows\run.ps1 setup|run|test|status|dashboard`.
@@ -58,14 +60,14 @@ python -m rugstat reset-paper         # new paper run (old trades are kept)
 Keep the laptop awake while collecting: `powercfg /change standby-timeout-ac 0`. Data lives in `data\` (git-ignored).
 
 ### Settings (dashboard -> Overview / Paper)
-Paper size (default **0.14 SOL** ~= $10), sizing mode manual/auto (auto = 5% of paper equity, max 0.5 SOL), alert
-threshold (70) / high conviction (85), daily loss limit (**-20%** of bankroll) and max consecutive losses (**5**),
-pause/resume. Settings persist in the `control` table. Weights live in `config/weights/w-000N.yaml`; new ones proposed by
+Paper sizing defaults to **conviction** (score bands 3–15% of equity, 15% single-trade cap, 50% total exposure, 2% of pool liquidity). Manual (0.14 SOL) and auto (5% of equity, max 0.5 SOL) stay selectable. Alert
+threshold (70) / high conviction (85). The paper daily loss limit is off unless you turn it on; a loss streak is logged and does not stop paper. Pause and resume still work. Settings persist in the `control` table. Weights live in `config/weights/w-000N.yaml`; new ones proposed by
 the grader need approval on `/weights` (unless `grader.weights_auto_apply: true`).
 
 ### Manual inputs
 * `config/tracked_wallets.csv` - seed wallets (ic1cle filled; the others are placeholders - paste real addresses, set `active=true`).
 * `config/manual_inputs/callouts.csv` - callouts you see on X/Telegram (`mint,source,caller,note,ts_local`).
+* Pump.fun callouts: the official Developer API has `GET /v1/home-feed/new` (scope `content.read`, bearer key). There is no keyless public feed, and this project does not scrape pump.fun. The collector stays off until `sources.pumpfun_api.enabled` is true and `PUMPFUN_API_KEY` is set. The scorer counts callers in the last 30 minutes with weight 0.
 * `config/manual_inputs/narrative_notes.csv` - narratives you think are hot; `config/keywords.yaml` - keyword list.
 
 ## Mac mini deploy (Postgres, always-on)

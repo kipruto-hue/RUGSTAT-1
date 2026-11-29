@@ -20,6 +20,7 @@ from rugstat.paper import fees as F
 from rugstat.paper.account import PaperAccount
 from rugstat.paper import killswitch
 from rugstat.paper.market import first_price_after, latest_price
+from rugstat.paper.sizing import conviction_size
 from rugstat.storage.base import open_storage
 
 log = logging.getLogger("rugstat.paper")
@@ -42,6 +43,15 @@ class PaperEngine:
         return self.st.latest_all("paper_trades")
 
     def run_id(self) -> str:
+        path = self.account_path()
+        if path.exists():
+            try:
+                import json
+                rid = json.loads(path.read_text(encoding="utf-8")).get("run_id")
+                if rid:
+                    return str(rid)
+            except (OSError, ValueError):
+                pass
         return self.ctl.get("engine_run_id", "run-0001")
 
     def open_positions(self, side: str | None = "long") -> list[dict]:
@@ -105,13 +115,66 @@ class PaperEngine:
             return round(size_usd / sol, 4) if sol else 0.0
         if c.get("sizing_mode") == "auto":
             return round(min(float(c.get("auto_max_sol", 0.5)), self.equity() * float(c.get("auto_pct_of_equity", 0.05))), 4)
-        return float(c.get("paper_size_sol", 0.14))
+        return float(c.get("paper_size_sol", self.cfg.get("paper.position_size_sol", 0.14)))
+
+    def _traders(self, wallets: list) -> list[dict]:
+        profiles = {}
+        for p in self.st.latest_all("whale_profiles"):
+            w = p.get("wallet")
+            if w and (w not in profiles or (p.get("as_of_date") or "") > (profiles[w].get("as_of_date") or "")):
+                profiles[w] = p
+        out = []
+        for w in wallets or []:
+            if isinstance(w, dict):
+                out.append(w)
+                continue
+            p = profiles.get(w) or {}
+            out.append({"wallet": w, "win_rate": p.get("win_rate_after_fees"),
+                        "closes_30d": p.get("closed_positions_30d"), "category": p.get("category")})
+        return out
+
+    def _open_exposure_usd(self, sol: float | None) -> float:
+        total = 0.0
+        for t in self.open_positions():
+            plan = t.get("exit_plan") or {}
+            px = plan.get("sol_usd") or sol
+            if not px:
+                continue
+            total += float(t.get("size_sol") or 0) * float(t.get("remaining_frac") or 1) * float(px)
+        return total
+
+    def _entry_size(self, payload: dict, price: dict, sol: float | None) -> tuple[float, dict]:
+        mode = self.ctl.get("sizing_mode") or self.cfg.get("paper.sizing_mode", "conviction")
+        if mode != "conviction":
+            size = self.size()
+            return size, {"mode": mode, "size_sol": size}
+        equity = self.starting_usd()
+        if sol and self.account_path().exists():
+            equity = self.account().cash_usd + self.positions_usd(sol)
+        mcap = price.get("mcap_usd")
+        holding = bool(payload.get("holding_above_10k")) or (mcap is not None and float(mcap) >= 10000)
+        breakdown = conviction_size(
+            score=float(payload.get("score") or 0),
+            equity_usd=equity,
+            sol_usd=sol,
+            liquidity_usd=price.get("liquidity_usd") if price.get("liquidity_usd") is not None else (payload.get("market") or {}).get("liquidity_usd"),
+            open_exposure_usd=self._open_exposure_usd(sol),
+            traders=self._traders(payload.get("trigger_wallets") or []),
+            rule_values=payload.get("rule_values") or {},
+            holding_above_10k=holding,
+            max_single_pct=float(self.ctl.get("paper_max_single_trade_pct", self.cfg.get("paper.max_single_trade_pct", 15))),
+            max_total_pct=float(self.ctl.get("paper_max_total_exposure_pct", self.cfg.get("paper.max_total_exposure_pct", 50))),
+            max_liquidity_pct=float(self.ctl.get("paper_max_liquidity_pct", self.cfg.get("paper.max_liquidity_pct", 2))),
+        )
+        return float(breakdown.get("size_sol") or 0), breakdown
 
     def _usd_blocked(self, size_sol: float, sol: float) -> str | None:
         acct = self.account()
         cost = size_sol * sol
         if not acct.can_afford(cost):
             return "insufficient_cash"
+        if not self.ctl.get("daily_loss_limit_enabled"):
+            return None
         snap = acct.mark(self.positions_usd(sol), local_day(now_ms()))
         start = float(acct.state.get("day_start_equity_usd") or snap["starting_usd"])
         limit = start * float(self.ctl.get("daily_loss_limit_pct", 20)) / 100
@@ -119,6 +182,60 @@ class PaperEngine:
         if day_pnl <= -limit:
             return "daily_loss_limit"
         return None
+
+    def _archive_run(self, reason: str) -> None:
+        import json
+        from rugstat.common.durable import atomic_write
+
+        sol = self.sol_usd()
+        acct = self.account()
+        rid = acct.state.get("run_id") or self.run_id()
+        closed = [t for t in self.trades() if t.get("engine_run_id") == rid and t.get("status") == "closed" and t.get("side") == "long"]
+        wins = sum(1 for t in closed if (t.get("pnl_sol_after_fees") or 0) > 0)
+        snap = acct.mark(self.positions_usd(sol) if sol else 0.0, local_day(now_ms())) if sol else None
+        equity = snap["equity_usd"] if snap else acct.cash_usd
+        start = float(acct.state.get("starting_balance_usd") or self.starting_usd())
+        curve = acct.state.get("equity_curve") or []
+        peak = None
+        dd = 0.0
+        for pt in curve:
+            eq = float(pt.get("equity_usd") or 0)
+            peak = eq if peak is None else max(peak, eq)
+            if peak:
+                dd = max(dd, (peak - eq) / peak)
+        record = {
+            "run_id": rid,
+            "started_utc_ms": acct.state.get("started_utc_ms"),
+            "ended_utc_ms": now_ms(),
+            "starting_balance_usd": start,
+            "final_equity_usd": equity,
+            "final_cash_usd": acct.cash_usd,
+            "trade_count": len(closed),
+            "wins": wins,
+            "win_rate": (wins / len(closed)) if closed else None,
+            "roi": ((equity - start) / start) if start else None,
+            "max_drawdown": dd if curve else None,
+            "reason": reason,
+        }
+        folder = self.account_path().parent / "paper_runs"
+        folder.mkdir(parents=True, exist_ok=True)
+        atomic_write(folder / f"{rid}-{record['ended_utc_ms']}.json", json.dumps(record))
+        try:
+            n = int(str(rid).split("-")[1]) + 1
+        except (IndexError, ValueError):
+            n = 2
+        acct.reset(f"run-{n:04d}", self.starting_usd())
+
+    def _maybe_refill(self, size_sol: float, sol: float) -> None:
+        acct = self.account()
+        cost = size_sol * sol
+        equity = acct.cash_usd + self.positions_usd(sol)
+        if acct.can_afford(cost) and equity + 1e-9 >= cost:
+            return
+        log.info("PAPER REFILL cash=%.2f equity=%.2f need=%.2f", acct.cash_usd, equity, cost)
+        for t in list(self.open_positions()):
+            self.close(t, reason="auto_refill", frac=1.0)
+        self._archive_run("auto_refill")
 
     def exit_window_s(self, band: str | None) -> int:
         ex = self.cfg.get("exits", {})
@@ -184,13 +301,32 @@ class PaperEngine:
             self.stats["failed_fills"] += 1
             return row
         sol_usd = self.sol_usd()
+        mcap = price.get("mcap_usd")
+        min_mcap = float(self.ctl.get("paper_min_entry_mcap_usd", self.cfg.get("paper.min_entry_mcap_usd", 10000)))
+        if mcap is None or float(mcap) < min_mcap:
+            self.stats["skipped"] += 1
+            log.info("PAPER SKIP pre_10k %s mcap=%s", a["mint"], mcap)
+            return None
+        size, sizing = self._entry_size(payload, price, sol_usd)
+        if not size or size <= 0:
+            self.stats["skipped"] += 1
+            log.info("PAPER SKIP size %s %s", a["mint"], (sizing or {}).get("binding"))
+            return None
         if sol_usd:
+            self._maybe_refill(size, sol_usd)
+            size, sizing = self._entry_size(payload, price, sol_usd)
+            if not size or size <= 0:
+                self.stats["skipped"] += 1
+                return None
             reason = self._usd_blocked(size, sol_usd)
             if reason:
                 self.stats["skipped"] += 1
                 log.info("PAPER REFUSED %s %s", a["mint"], reason)
                 return None
             self.account().debit(size * sol_usd)
+        base["size_sol"] = size
+        base["sizing"] = sizing
+        log.info("PAPER SIZE %s %s", a["mint"], sizing)
         fill = F.buy(size, price["price_sol"], self.fees, v_sol=price.get("v_sol"), v_tokens=price.get("v_tokens"),
                      graduated=price["graduated"], mcap_usd=price.get("mcap_usd"))
         window = self.exit_window_s(mkt.get("mcap_band"))

@@ -16,14 +16,10 @@ sources:
     subscribe_migration: true      # free
     # PAID (PumpPortal charges per trade-stream subscription). Off by default:
     subscribe_token_trades: false
-    subscribe_account_trades: false
+    subscribe_account_trades: false  # PAID. Wallet tracker uses Helius signature polling instead.
   solana_rpc:
     public_url: https://api.mainnet.solana.com
     # Set HELIUS_API_KEY in .env to use Helius free tier instead (10 RPS / ~1M credits per month)
-
-helius_backfill:
-  rps: 5                      # free plan allows 10 RPS; stay under it
-  credits_per_call: 100       # enhanced address history is 100 credits per HTTP call
   dexscreener:
     enabled: true
     base_url: https://api.dexscreener.com
@@ -39,9 +35,22 @@ helius_backfill:
     every_s: 60
   pumpfun_api:              # optional plug-in, OFF until approved; needs PUMPFUN_API_KEY
     enabled: false
-    base_url: ""            # fill in from the official docs once approved
+    base_url: https://api.pump.fun/v1
     rps: 2
     daily_cap: 50000
+    # Documented production host. Stays off until enabled is true AND PUMPFUN_API_KEY is set.
+    # Callouts: GET /home-feed/new (scope content.read). No keyless public feed. Do not scrape the site.
+    paths:
+      callouts: /home-feed/new
+      leaderboard: /leaderboard/pnl
+    callout_chain: solana
+
+helius_backfill:
+  rps: 5                      # free plan allows 10 RPS; stay under it
+  credits_per_call: 100       # enhanced address history is 100 credits per HTTP call
+  rpc_credits_per_call: 1
+  monthly_credit_budget: 1000000
+  backfill_credit_reserve: 250000
 
 collector:
   tier0_sweep_s: 60          # curve reads for every coin < tier0_max_age_s
@@ -62,16 +71,22 @@ scorer:
   alert_threshold: 70        # default; dashboard setting overrides
   high_conviction: 85
   cooldown_s: 3600
+  callout_window_s: 1800     # unique callers in this window; the callout rule weight stays 0
 
 paper:
-  starting_balance_usd: 1000 # fixed paper account; resets only via Reset paper account
+  starting_balance_usd: 1000 # fresh run size; auto-refill and Reset paper account use this
   bankroll_sol: 1.4
-  position_size_sol: 0.14    # default ~= $10 at 71.79 SOL/USD on 29 Nov 2026
-  sizing_mode: manual        # manual | auto
+  position_size_sol: 0.14    # manual mode only; conviction is the default
+  min_entry_mcap_usd: 10000  # paper entries only at or above this market cap
+  sizing_mode: conviction    # conviction | manual | auto
+  max_total_exposure_pct: 50 # open paper exposure cannot exceed this share of equity
+  max_single_trade_pct: 15   # one conviction trade cannot exceed this share of equity
+  max_liquidity_pct: 2       # one trade cannot exceed this share of pool liquidity
   auto_pct_of_equity: 0.05
   auto_max_sol: 0.5
   max_open_positions: 5
-  daily_loss_limit_pct: 20   # stop paper trading after -20% of bankroll in a UTC day
+  daily_loss_limit_enabled: false  # paper only; the live trader lock is unchanged
+  daily_loss_limit_pct: 20   # used only when daily_loss_limit_enabled is true
   max_consecutive_losses: 5
   short_window_s: 600        # short_paper rows close after this window
 
