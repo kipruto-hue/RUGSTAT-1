@@ -10,7 +10,7 @@
 <section class="panel"><table><thead><tr><th>When</th><th>Coin</th><th>Score</th><th>Gates</th><th>Decision</th><th>Mcap</th></tr></thead><tbody>
 {% for s in rows %}{% set c = coins.get(s.mint, {}) %}
 <tr><td class="faint" data-ms="{{ s.ts_utc_ms }}"></td>
-  <td><a href="/coin/{{ s.mint }}">{{ c.ticker or s.mint[:4] }}</a></td>
+  <td><a href="/coin/{{ s.mint }}">{{ c.get('ticker') or (s.mint or '')[:4] }}</a></td>
   <td><span class="score">{{ '%.0f'|format(s.total_score or 0) }}</span></td>
   <td>{% if s.gates_passed %}<span class="badge ok">PASS</span>{% else %}<span class="badge bad">{{ s.failed_gate }}</span>{% endif %}</td>
   <td>{{ s.decision }}</td><td class="mono">{% if s.mcap_at_score_usd %}${{ '{:,.0f}'.format(s.mcap_at_score_usd) }}{% endif %}</td></tr>

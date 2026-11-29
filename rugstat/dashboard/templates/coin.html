@@ -11,7 +11,7 @@
     {% else %}<div class="empty"><b>No price data yet</b>Snapshots have not been stored for this coin.</div>{% endif %}
     {% if paper %}
     <div class="pad faint">Paper on this coin:
-      {% for t in paper %}{{ t.status }} {{ t.side }} {% if t.pnl_pct_after_fees is not none %}{{ '%+.0f'|format(t.pnl_pct_after_fees) }}%{% endif %} · {% endfor %}
+      {% for t in paper %}{{ t.get('status') }} {{ t.get('side') }} {% if t.get('pnl_pct_after_fees') is not none %}{{ '%+.0f'|format(t.get('pnl_pct_after_fees')) }}%{% endif %} · {% endfor %}
     </div>{% endif %}
   </section>
   <section class="panel pad">
@@ -63,8 +63,8 @@
     <td class="faint" data-ms="{{ t.block_utc_ms or t.ts_utc_ms }}"></td>
     <td class="{{ 'lime' if t.side=='buy' else 'red' }}">{{ t.side }}</td>
     <td class="mono right">{{ t.sol_amount }}</td>
-    <td class="mono">{% if t.coin_age_s is not none %}{{ t.coin_age_s }}s{% else %}—{% endif %}</td>
-    <td>{{ t.venue or '—' }}{% if t.quality == 'flagged' %} <span class="badge bad">flag</span>{% endif %}</td>
+    <td class="mono">{% if t.get('coin_age_s') is not none %}{{ t.get('coin_age_s') }}s{% else %}—{% endif %}</td>
+    <td>{{ t.get('venue') or '—' }}{% if t.get('quality') == 'flagged' %} <span class="badge bad">flag</span>{% endif %}</td>
     <td class="mono">{{ (t.wallet or '')[:4] }}…</td>
   </tr>{% endfor %}
   </tbody></table>{% endif %}

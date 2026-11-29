@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block body %}
 <div class="box"><h2>Test Engine</h2>
 {% set p = status.get('paper', {}) %}
-State: {% if ctl.paused %}<b class="bad">PAUSED</b>{% elif p.killed %}<b class="bad">KILL SWITCH: {{p.kill_reason}}</b>{% else %}<b class="ok">running</b>{% endif %}<br>
+State: {% if ctl.paused %}<b class="bad">PAUSED</b>{% elif p.get('killed') %}<b class="bad">KILL SWITCH: {{ p.get('kill_reason') or '' }}</b>{% else %}<b class="ok">running</b>{% endif %}<br>
 Run: {{ctl.engine_run_id}}<br>
 <form class="inline" method="post" action="/pause"><button>Pause (closes nothing, blocks new entries)</button></form>
 <form class="inline" method="post" action="/resume"><button>Resume / reset kill switch</button></form>

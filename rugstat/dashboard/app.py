@@ -51,6 +51,21 @@ TEMPLATES.env.filters["n"] = lambda v, d=2: "" if v is None else (f"{v:,.{d}f}" 
 TEMPLATES.env.filters["j"] = lambda v: json.dumps(v, indent=1, default=str)
 TEMPLATES.env.filters["score"] = score_band
 
+# Fields wallets.html reads off a profile. Missing keys become None so Jinja
+# attribute lookup cannot raise on a partial row.
+PROFILE_FIELDS = (
+    "wallet", "label", "category", "win_rate_after_fees", "net_pnl_sol_30d",
+    "x_handle", "active",
+)
+
+
+def normalize_profile(row: dict | None) -> dict:
+    """Copy a profile and fill every field the wallets table displays."""
+    out = {key: None for key in PROFILE_FIELDS}
+    if row:
+        out.update(row)
+    return out
+
 
 def create_app(storage=None) -> FastAPI:
     cfg = load_config()
@@ -260,9 +275,17 @@ def create_app(storage=None) -> FastAPI:
         now = now_ms()
         profiles = {}
         for p in st.latest_all("whale_profiles"):
-            if p["wallet"] not in profiles or p["as_of_date"] > profiles[p["wallet"]]["as_of_date"]:
-                profiles[p["wallet"]] = p
+            wallet = p.get("wallet")
+            if not wallet:
+                continue
+            prev = profiles.get(wallet)
+            if prev is None or (p.get("as_of_date") or "") > (prev.get("as_of_date") or ""):
+                profiles[wallet] = normalize_profile(p)
         tracked = sorted(st.latest_all("tracked_wallets"), key=lambda r: (not r.get("active"), r.get("label") or ""))
+        for row in tracked:
+            wallet = row.get("wallet")
+            if wallet and wallet not in profiles:
+                profiles[wallet] = normalize_profile({"wallet": wallet, "label": row.get("label")})
         trades = list(reversed(st.latest_all("whale_trades", since_utc_ms=now - 7 * 86_400_000)))[:200]
         return page(request, "wallets.html", active="wallets", tracked=tracked, profiles=profiles, trades=trades,
                     imported=request.query_params.get("imported"), errors=request.query_params.get("errors"),

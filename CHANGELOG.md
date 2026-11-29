@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3.1
+
+- Wallets page no longer errors when a tracked wallet has no profile stats. Missing win rate and 30-day PnL show “no data yet”.
+
 ## 1.0.3
 
 - Paper daily loss limit is off unless `paper.daily_loss_limit_enabled` is true. Loss streaks are logged and do not stop paper. Pause still stops it. The live trader lock is unchanged.

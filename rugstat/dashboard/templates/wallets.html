@@ -31,11 +31,11 @@
   <h2>Tracked</h2>
   {% if not tracked %}<div class="empty">None stored yet.</div>{% else %}
   <table><thead><tr><th>Label</th><th>Wallet</th><th>Category</th><th>Active</th><th>Win</th><th>PnL 30d</th></tr></thead><tbody>
-  {% for w in tracked %}{% set p = profiles.get(w.wallet, {}) %}
-  <tr><td><a href="/traders/{{ w.wallet }}">{{ w.label or '—' }}</a></td><td class="mono">{{ w.wallet[:4] }}…{{ w.wallet[-4:] }}</td>
-    <td>{{ p.category or '—' }}</td><td>{{ w.active }}</td>
-    <td>{% if p.win_rate_after_fees is not none %}{{ '%.0f'|format(p.win_rate_after_fees * 100) }}%{% else %}no data yet{% endif %}</td>
-    <td>{% if p.net_pnl_sol_30d is not none %}{{ '%.2f'|format(p.net_pnl_sol_30d) }}{% else %}—{% endif %}</td></tr>
+  {% for w in tracked %}{% set addr = w.get('wallet') or '' %}{% set p = profiles.get(addr, {}) %}
+  <tr><td><a href="/traders/{{ addr }}">{{ w.get('label') or '—' }}</a></td><td class="mono">{{ addr[:4] }}…{{ addr[-4:] }}</td>
+    <td>{{ p.get('category') or '—' }}</td><td>{{ w.get('active') }}</td>
+    <td>{% if p.get('win_rate_after_fees') is not none %}{{ '%.0f'|format(p.get('win_rate_after_fees') * 100) }}%{% else %}no data yet{% endif %}</td>
+    <td>{% if p.get('net_pnl_sol_30d') is not none %}{{ '%.2f'|format(p.get('net_pnl_sol_30d')) }}{% else %}no data yet{% endif %}</td></tr>
   {% endfor %}</tbody></table>{% endif %}
 </section>
 {% endblock %}

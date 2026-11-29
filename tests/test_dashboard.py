@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from rugstat.common.config import DEFAULT_DASHBOARD_PORT, DASHBOARD_PORT_IN_USE_EXIT, Config, load_config
-from rugstat.dashboard.app import address_in_use, create_app, ensure_dashboard_port_free
+from rugstat.dashboard.app import address_in_use, create_app, ensure_dashboard_port_free, normalize_profile
 from tests.helpers import seed_coin
 
 
@@ -24,6 +24,22 @@ def test_pages_and_controls(make_csv):
     assert c.post("/live/confirm", data={"phrase": "I ACCEPT LIVE TRADING RISK"}).status_code == 400  # gates not passed
     assert c.post("/reset-paper", data={"confirm": "RESET"}, follow_redirects=False).status_code == 303
     assert c.post("/weights/approve", data={"version": "w-9999"}).status_code == 400
+
+
+def test_wallets_page_renders_sparse_profiles(make_csv):
+    """Empty profiles, a name-only profile, and 337 wallets with no trades must not 500."""
+    store = make_csv("profiler")
+    ui = make_csv("ui")
+    addresses = [f"W{i:043d}" for i in range(337)]
+    for i, addr in enumerate(addresses):
+        store.upsert("tracked_wallets", {"wallet": addr, "label": "Ada" if i == 1 else f"n{i}", "active": True})
+    store.upsert("whale_profiles", {"wallet": addresses[0], "as_of_date": "2026-11-29"})
+    store.upsert("whale_profiles", {"wallet": addresses[1], "as_of_date": "2026-11-29", "label": "Ada"})
+    assert normalize_profile({})["win_rate_after_fees"] is None
+    assert normalize_profile({"wallet": addresses[1], "label": "Ada"})["net_pnl_sol_30d"] is None
+    response = TestClient(create_app(ui)).get("/wallets")
+    assert response.status_code == 200, response.text
+    assert response.text.count("no data yet") >= 337
 
 
 def test_dashboard_port_default_and_env_override(monkeypatch):

@@ -1,4 +1,4 @@
-# RUGSTAT v1.0.3
+# RUGSTAT v1.0.3.1
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
 (hard gates + 7 weighted rules), paper-trades the good ones with realistic fees/slippage, manages exits, grades outcomes,
