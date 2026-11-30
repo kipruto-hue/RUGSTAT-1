@@ -8,3 +8,6 @@ rugcheck:     {rps: 0.5,  burst: 2,  daily_cap: 20000}
 coingecko:    {rps: 0.05, burst: 1,  daily_cap: 2000}
 pumpfun_api:  {rps: 2,    burst: 2,  daily_cap: 50000}
 pumpportal_ws: {rps: 1,   burst: 5,  daily_cap: 1000}     # (re)connects
+helius_stream: {rps: 5, burst: 5, daily_cap: 10000}       # parsed-stream events/day cap
+helius_history: {rps: 5, burst: 5, daily_cap: 7000}       # parsed-events pages/day
+helius_coin_scan: {rps: 2, burst: 4, daily_cap: 800}      # coin scans/day before shedding

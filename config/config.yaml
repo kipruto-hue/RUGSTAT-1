@@ -78,6 +78,7 @@ paper:
   bankroll_sol: 1.4
   position_size_sol: 0.14    # manual mode only; conviction is the default
   min_entry_mcap_usd: 10000  # paper entries only at or above this market cap
+  buy_threshold: 60          # paper buys while calibrating; live stays at scorer.alert_threshold 70
   sizing_mode: conviction    # conviction | manual | auto
   max_total_exposure_pct: 50 # open paper exposure cannot exceed this share of equity
   max_single_trade_pct: 15   # one conviction trade cannot exceed this share of equity
@@ -115,6 +116,24 @@ profiler:
   promote_min_win_rate: 0.40
   demote_inactive_days: 14
   max_tracked: 1000
+
+matching:
+  enabled: true
+  confluence_window_min: 10
+  confluence_min_clusters: 2
+  history_days: 90
+  history_max_pages: 20
+  trader_factor_cap: 1.25
+  whale_coverage_min: 0.5
+
+tracker:
+  mode: stream               # stream | poll. Stream is used only after verify-helius confirms Parsed Streams.
+
+ml:
+  mode: shadow               # shadow | assist | primary. Gates are never bypassed.
+  buy_prob: 0.55
+  min_rows: 500
+  every_s: 86400
 
 dashboard:
   host: 127.0.0.1

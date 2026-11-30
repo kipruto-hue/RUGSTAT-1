@@ -31,6 +31,7 @@ from rugstat.storage.base import open_storage
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 EDITABLE = ["paper_size_sol", "paper_bankroll_sol", "paper_starting_balance_usd", "paper_min_entry_mcap_usd",
+            "paper_buy_threshold",
             "daily_loss_limit_enabled", "sizing_mode", "paper_max_total_exposure_pct", "paper_max_single_trade_pct",
             "paper_max_liquidity_pct", "auto_pct_of_equity", "auto_max_sol",
             "max_open_positions", "daily_loss_limit_pct", "max_consecutive_losses", "alert_threshold",
@@ -269,6 +270,38 @@ def create_app(storage=None) -> FastAPI:
         equity = (acct or {}).get("equity_usd")
         return page(request, "paper.html", active="paper", opens=opens, closed=longs[:200], shorts=shorts[:100],
                     summ=summ, rid=rid, risk=describe(cfg, ctl.all(), sol, equity), runs=_paper_runs())
+
+    @app.get("/matrix", response_class=HTMLResponse)
+    def matrix(request: Request):
+        rows = st.latest_all("wallet_coin_positions")
+        summary = []
+        seen = {}
+        for row in rows:
+            wallet = row.get("wallet")
+            if not wallet:
+                continue
+            seen.setdefault(wallet, {"wallet": wallet, "n": 0, "tier": "Watch"})
+            seen[wallet]["n"] += 1
+        summary = list(seen.values())[:50]
+        return page(request, "matrix.html", active="matrix", rows=summary)
+
+    @app.get("/ml", response_class=HTMLResponse)
+    def ml_page(request: Request):
+        path = cfg.data_dir / "ml" / "current.json"
+        model = None
+        if path.exists():
+            try:
+                model = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                model = None
+        longs = [t for t in st.latest_all("paper_trades") if t.get("side") == "long" and t.get("status") == "closed"]
+        shadow_buys = 0
+        for trade in longs:
+            sizing = trade.get("sizing") or {}
+            if sizing.get("shadow_would_buy"):
+                shadow_buys += 1
+        return page(request, "ml.html", active="ml", model=model, mode=cfg.get("ml.mode", "shadow"),
+                    long_n=len(longs), shadow_buys=shadow_buys)
 
     @app.get("/wallets", response_class=HTMLResponse)
     def wallets(request: Request):

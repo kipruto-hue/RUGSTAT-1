@@ -20,6 +20,7 @@ def defaults() -> dict:
         "paper_bankroll_sol": cfg.get("paper.bankroll_sol", 1.4),
         "paper_starting_balance_usd": cfg.get("paper.starting_balance_usd", 1000),
         "paper_min_entry_mcap_usd": cfg.get("paper.min_entry_mcap_usd", 10000),
+        "paper_buy_threshold": cfg.get("paper.buy_threshold", 60),
         "daily_loss_limit_enabled": bool(cfg.get("paper.daily_loss_limit_enabled", False)),
         "sizing_mode": cfg.get("paper.sizing_mode", "conviction"),
         "auto_pct_of_equity": cfg.get("paper.auto_pct_of_equity", 0.05),
@@ -45,7 +46,7 @@ def defaults() -> dict:
 
 SETTINGS_TYPES = {k: type(v) for k, v in {
     "paused": False, "paper_size_sol": 0.0, "paper_bankroll_sol": 0.0, "paper_starting_balance_usd": 0.0,
-    "paper_min_entry_mcap_usd": 0.0, "daily_loss_limit_enabled": False,
+    "paper_min_entry_mcap_usd": 0.0, "paper_buy_threshold": 0.0, "daily_loss_limit_enabled": False,
     "sizing_mode": "", "auto_pct_of_equity": 0.0,
     "paper_max_total_exposure_pct": 0.0, "paper_max_single_trade_pct": 0.0, "paper_max_liquidity_pct": 0.0,
     "auto_max_sol": 0.0, "max_open_positions": 0, "daily_loss_limit_pct": 0.0, "max_consecutive_losses": 0,

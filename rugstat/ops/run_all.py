@@ -14,12 +14,18 @@ import time
 
 from rugstat.common.config import DASHBOARD_PORT_IN_USE_EXIT, dashboard_port_busy_message, load_config
 from rugstat.common.durable import shutdown_all
+from rugstat.common.lock import INSTANCE_LOCK_EXIT, InstanceLock
 
 DEFAULT = ["collector", "ingest", "scorer", "paper", "exits", "grader", "profiler", "dashboard", "gatekeeper",
-           "wallet-tracker", "backfill-worker"]
+           "wallet-tracker", "backfill-worker", "ml"]
 
 
 def run_all(only: list[str] | None = None) -> int:
+    cfg = load_config()
+    lock = InstanceLock("run-all", cfg.data_dir)
+    if not lock.acquire():
+        print(lock.message(), flush=True)
+        return INSTANCE_LOCK_EXIT
     names = only or DEFAULT
     procs: dict[str, subprocess.Popen] = {}
     started: dict[str, float] = {}
@@ -44,6 +50,10 @@ def run_all(only: list[str] | None = None) -> int:
                 code = p.poll()
                 if code is None:
                     continue
+                if code == INSTANCE_LOCK_EXIT:
+                    print(f"{n} is already running and will not be restarted", flush=True)
+                    port_busy.add(n)
+                    continue
                 if n == "dashboard" and code == DASHBOARD_PORT_IN_USE_EXIT:
                     port = load_config().dashboard_port
                     print(dashboard_port_busy_message(port), flush=True)
@@ -56,6 +66,7 @@ def run_all(only: list[str] | None = None) -> int:
         pass
     finally:
         shutdown_all(load_config().data_dir)
+        lock.release()
         for p in procs.values():
             if p.poll() is None:
                 if os.name == "nt":

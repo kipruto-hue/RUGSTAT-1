@@ -153,6 +153,10 @@ class PaperEngine:
             equity = self.account().cash_usd + self.positions_usd(sol)
         mcap = price.get("mcap_usd")
         holding = bool(payload.get("holding_above_10k")) or (mcap is not None and float(mcap) >= 10000)
+        clusters = int(payload.get("confluence_clusters") or 0)
+        conf_mult = 1.2 if clusters >= 3 else 1.1 if clusters >= 2 else 1.0
+        avg_entry = payload.get("tracked_avg_entry_mcap")
+        chase_mult = 0.5 if avg_entry and mcap and float(mcap) > 1.5 * float(avg_entry) else 1.0
         breakdown = conviction_size(
             score=float(payload.get("score") or 0),
             equity_usd=equity,
@@ -165,7 +169,25 @@ class PaperEngine:
             max_single_pct=float(self.ctl.get("paper_max_single_trade_pct", self.cfg.get("paper.max_single_trade_pct", 15))),
             max_total_pct=float(self.ctl.get("paper_max_total_exposure_pct", self.cfg.get("paper.max_total_exposure_pct", 50))),
             max_liquidity_pct=float(self.ctl.get("paper_max_liquidity_pct", self.cfg.get("paper.max_liquidity_pct", 2))),
+            confluence_mult=conf_mult,
+            chase_mult=chase_mult,
         )
+        from rugstat.ml.infer import shadow_decision
+        shadow = shadow_decision(payload.get("ml_prob"), buy_prob=float(self.cfg.get("ml.buy_prob", 0.55)))
+        breakdown.update(shadow)
+        breakdown["ml_mode"] = self.cfg.get("ml.mode", "shadow")
+        mode = breakdown["ml_mode"]
+        if mode == "assist" and shadow.get("ml_prob") is not None and sol and breakdown.get("size_sol"):
+            scaled = float(breakdown["size_sol"]) * (0.7 + 0.6 * float(shadow["ml_prob"]))
+            single = float(self.ctl.get("paper_max_single_trade_pct", self.cfg.get("paper.max_single_trade_pct", 15))) / 100
+            equity = float(breakdown.get("equity_usd") or 0)
+            cap = (equity * single / float(sol)) if sol else scaled
+            room = float(breakdown.get("exposure_room_usd") or 0) / float(sol)
+            breakdown["size_sol"] = round(max(0.0, min(scaled, cap, room)), 6)
+            breakdown["size_usd"] = round(breakdown["size_sol"] * float(sol), 2)
+        if mode == "primary" and shadow.get("ml_prob") is not None and shadow.get("shadow_would_buy") is False:
+            breakdown["size_sol"] = 0.0
+            breakdown["binding"] = "ml_primary"
         return float(breakdown.get("size_sol") or 0), breakdown
 
     def _usd_blocked(self, size_sol: float, sol: float) -> str | None:
@@ -402,7 +424,8 @@ class PaperEngine:
         row = {"id": uuid7(), "engine_run_id": self.run_id(), "mint": mint, "side": "short_paper", "size_sol": self.size(),
                "status": "open", "remaining_frac": 1.0, "entry_utc_ms": price["ts"], "entry_price_sol": price["price_sol"],
                "entry_mcap_usd": price.get("mcap_usd"), "exit_reason": None,
-               "exit_plan": {"window_s": self.cfg.get("paper.short_window_s", 600), "signal": signal.get("reason")}}
+               "exit_plan": {"window_s": self.cfg.get("paper.short_window_s", 600), "signal": signal.get("reason"),
+                             "research": True, "counts_toward_bankroll": False}}
         self.st.upsert("paper_trades", row)
         self.stats["shorts"] += 1
         return row

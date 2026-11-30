@@ -34,6 +34,7 @@ SERVICES = {
     "gatekeeper": "rugstat.gatekeeper.gatekeeper",
     "wallet-tracker": "rugstat.tracker.live",
     "backfill-worker": "rugstat.backfill.worker",
+    "ml": "rugstat.ml.service",
 }
 
 
@@ -51,10 +52,19 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     if a.command in SERVICES:
+        from rugstat.common.config import load_config
+        from rugstat.common.lock import INSTANCE_LOCK_EXIT, InstanceLock
+
+        lock = InstanceLock(a.command, load_config().data_dir)
+        if not lock.acquire():
+            print(lock.message(), file=sys.stderr)
+            return INSTANCE_LOCK_EXIT
         try:
             importlib.import_module(SERVICES[a.command]).main()
         except KeyboardInterrupt:
             print(f"{a.command} stopped", file=sys.stderr)
+        finally:
+            lock.release()
         return 0
     if a.command == "run-all":
         from rugstat.ops.run_all import run_all
@@ -117,6 +127,54 @@ def main(argv=None) -> int:
         for f in sorted(d.glob("*.json")) if d.exists() else []:
             j = json.loads(f.read_text(encoding="utf-8"))
             print(f"  [{f.stem}] {int((now_ms() - j.get('ts', 0)) / 1000)} s ago")
+        return 0
+    if a.command == "verify-helius":
+        from rugstat.common.config import load_config
+        from rugstat.matching.parsed import interpret_probe, write_capabilities
+
+        cfg = load_config()
+        status, body = 0, ""
+        key = cfg.helius_api_key
+        if not key:
+            status, body = 0, "no key"
+            result = {"parsed_events": False, "parsed_streams": False, "parser": "enhanced_v0",
+                      "note": "HELIUS_API_KEY is empty; using Enhanced Transactions and signature polling"}
+        else:
+            import httpx
+            try:
+                response = httpx.post(
+                    "https://api-mainnet.helius-rpc.com/v1/parsed-events/transaction-history",
+                    params={"api-key": key},
+                    json={"address": "So11111111111111111111111111111111111111112", "limit": 1},
+                    timeout=20,
+                )
+                status, body = response.status_code, response.text[:300]
+            except Exception as exc:
+                status, body = 0, str(exc)
+            result = interpret_probe(status, body)
+            result["parsed_streams"] = bool(result.get("parsed_events"))
+        path = cfg.data_dir / "status" / "helius_capabilities.json"
+        write_capabilities(path, result)
+        print(result["note"])
+        print(f"parser={result.get('parser')} parsed_events={result.get('parsed_events')}")
+        return 0
+    if a.command == "ml-train":
+        from rugstat.ml.service import retrain_once
+        result = retrain_once()
+        print(result.get("reason") or result.get("version"))
+        if result.get("metrics"):
+            print(f"auc={result['metrics'].get('auc')} precision_top_decile={result['metrics'].get('precision_top_decile')}")
+        return 0 if result.get("ok") or result.get("reason") else 1
+    if a.command == "ml-status":
+        from rugstat.common.config import load_config
+        from rugstat.ml.infer import status_text
+        print(status_text(load_config().data_dir / "ml"))
+        return 0
+    if a.command == "reconcile":
+        from rugstat.common.config import ROOT
+        from rugstat.matching.reference import load_seed_references
+        rows = load_seed_references(ROOT / "data" / "seed")
+        print(f"reference_rows={len(rows)} leaderboard_file={'present' if (ROOT / 'data' / 'seed' / 'pumpfun_leaderboard.csv').exists() else 'optional, not bundled'}")
         return 0
     if a.command == "wallets-status":
         from rugstat.common.config import load_config

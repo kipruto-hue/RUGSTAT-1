@@ -51,8 +51,13 @@ def ingest_messages(storage, messages: list[dict]) -> dict:
 
 
 async def run_live(storage=None) -> None:
-    setup("wallet-tracker")
+    log = setup("wallet-tracker")
     cfg = load_config()
+    from rugstat.matching.parsed import load_capabilities, select_tracker_mode
+    mode, reason = select_tracker_mode(cfg.get("tracker.mode", "stream"), load_capabilities(cfg.data_dir / "status" / "helius_capabilities.json"))
+    if reason:
+        log.warning(reason)
+    log.info("wallet tracker mode=%s", mode)
     if cfg.get("sources.pumpportal.subscribe_account_trades"):
         log.warning("subscribe_account_trades is true in config but this process will not open that paid stream")
     storage = storage or open_storage("backfill")

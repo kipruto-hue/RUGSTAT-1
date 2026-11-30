@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Matrix{% endblock %}{% block body %}
+<div class="page-head"><h1>Wallet × coin</h1><p>Net multiple by tracked trader. Open cells are hollow once positions exist.</p></div>
+{% if not rows %}
+<div class="empty"><b>No data yet</b>Matched positions show up here after wallet history is backfilled. Nothing is estimated.</div>
+{% else %}
+<section class="panel"><table><thead><tr><th>Wallet</th><th>Tier</th><th>Positions</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="mono">{{ (r.get('wallet') or '')[:4] }}…</td><td>{{ r.get('tier') or 'Watch' }}</td><td>{{ r.get('n') or 0 }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endif %}
+{% endblock %}

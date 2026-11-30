@@ -7,6 +7,7 @@ websockets>=12
 pyyaml>=6
 psycopg[binary]>=3.1
 scikit-learn>=1.4
+lightgbm>=4.6
 numpy>=1.26
 solders>=0.21
 tzdata>=2024.1

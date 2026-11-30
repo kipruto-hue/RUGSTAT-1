@@ -49,6 +49,16 @@
     </tbody></table>{% endif %}
   </section>
 </div>
+<section class="panel"><h2>Research shorts <span class="sub">rug signals · not in the $1,000 account</span></h2>
+{% if not shorts %}<div class="empty"><b>No research shorts</b>These rows measure the rug detector. They do not change cash, equity, or the long-trade win rate.</div>
+{% else %}
+<table><thead><tr><th>Coin</th><th>PnL SOL</th><th>Exit</th></tr></thead><tbody>
+{% for t in shorts %}<tr><td class="mono">{{ (t.get('mint') or '')[:4] }}…</td>
+  <td>{{ t.get('pnl_sol_after_fees') if t.get('pnl_sol_after_fees') is not none else 'open' }}</td>
+  <td class="muted">{{ t.get('exit_reason') or 'open' }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+</section>
 {% if runs %}
 <section class="panel"><h2>Runs</h2>
   <table><thead><tr><th>Run</th><th>Trades</th><th>ROI</th><th>Max DD</th><th>Win</th><th>Why it ended</th></tr></thead><tbody>

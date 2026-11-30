@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4
+
+- Wallet matching: position builder, confluence (2+ quality clusters within 10 minutes on a $10K+ coin), trader-factor cap stays ×1.25, 90-day history settings, optional `data/seed/pumpfun_leaderboard.csv`.
+- `python -m rugstat verify-helius` checks Parsed Events and records a fallback to Enhanced Transactions when that API is not on the free tier. The wallet tracker stays on signature polling until that check says Parsed Streams work. PumpPortal paid streams stay off.
+- Scores renormalize over components that have data. Whale, narrative, and callout are left out when this coin has no such data, instead of counting as zero. `components_available` is stored on the score.
+- Paper buys use `paper.buy_threshold` (default 60). The live threshold stays 70.
+- `run-all` and each service take an OS lock under `data/locks/` and exit 49 if another instance holds it.
+- Research shorts stay out of the $1,000 account and the long-trade P&L.
+- LightGBM shadow model (`ml.mode: shadow`). `ml-train`, `ml-status`, and a nightly `ml` service. Assist can scale size. Primary can replace the score threshold and still cannot skip the safety gates.
+
 ## 1.0.3.1
 
 - Wallets page no longer errors when a tracked wallet has no profile stats. Missing win rate and 30-day PnL show “no data yet”.

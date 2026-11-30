@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}ML{% endblock %}{% block body %}
+<div class="page-head"><h1>Model</h1><p>Shadow by default. Gates still have to pass before any paper buy.</p></div>
+{% if not model %}
+<div class="empty"><b>No model yet</b>Training starts after 500 labeled scores. Mode is {{ mode }}.</div>
+{% else %}{% set metrics = model.get('metrics') or {} %}
+<section class="panel pad">
+  <h2 style="padding-left:0">{{ model.get('version') or 'model' }}</h2>
+  <div class="kvs">
+    <div><span>AUC</span><b>{{ metrics.get('auc') if metrics.get('auc') is not none else '—' }}</b></div>
+    <div><span>Top decile precision</span><b>{{ metrics.get('precision_top_decile') if metrics.get('precision_top_decile') is not none else '—' }}</b></div>
+    <div><span>Train / valid</span><b>{{ metrics.get('n_train') or '—' }} / {{ metrics.get('n_valid') or '—' }}</b></div>
+    <div><span>Mode</span><b>{{ mode }}</b></div>
+  </div>
+  {% if metrics.get('features') %}
+  <table><thead><tr><th>Feature</th><th>Gain</th></tr></thead><tbody>
+  {% for f in metrics.get('features')[:8] %}<tr><td>{{ f.get('feature') }}</td><td class="mono">{{ '%.0f'|format(f.get('gain') or 0) }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="faint">No feature importance yet.</p>{% endif %}
+</section>
+{% endif %}
+<section class="panel pad">
+  <h2 style="padding-left:0">Shadow vs paper</h2>
+  <p>Long paper trades: {{ long_n }}. Research shorts are not in this count. Shadow would-buy marks on long trades: {{ shadow_buys }}.</p>
+  {% if long_n < 30 %}<p class="faint">Not enough data to compare P&amp;L. n={{ long_n }} · need 30.</p>{% endif %}
+</section>
+{% endblock %}

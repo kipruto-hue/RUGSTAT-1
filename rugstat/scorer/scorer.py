@@ -23,22 +23,55 @@ RULES = ["whale_signal", "buy_pressure", "early_structure", "holder_spread", "na
 
 
 def rule_values(x: dict, params: dict) -> dict:
+    # Missing flags mean "the caller measured it" so older unit tests stay stable.
+    whale = None if x.get("whale_observed") is False else whale_signal.compute(
+        x.get("whale_buys") or [], x.get("market_cap_usd"), params)
+    narrative_value = None if x.get("narrative_observed") is False else narrative.compute(x.get("narrative") or [], params)
+    callout = None if x.get("callout_observed") is False else callout_rule.compute(x.get("unique_callers"), params)
+    if x.get("buy_vol_10m") is None or x.get("sell_vol_10m") is None or x.get("buys_10m") is None:
+        pressure = None
+    else:
+        pressure = buy_pressure.compute(x.get("buy_vol_10m"), x.get("sell_vol_10m"), x.get("buys_10m"),
+                                         x.get("sells_10m"), x.get("unique_buyers_10m"), params)
+    if x.get("sniper") is None or x.get("bundle") is None:
+        structure = None
+    else:
+        structure = early_structure.compute(x.get("sniper"), x.get("dev_buy_sol"), x.get("bundle"), params)
+    if x.get("top_10_pct") is None or x.get("top_1_pct") is None:
+        holders = None
+    else:
+        holders = holder_spread.compute(x.get("top_10_pct"), x.get("top_1_pct"), params)
     return {
-        "whale_signal": whale_signal.compute(x.get("whale_buys") or [], x.get("market_cap_usd"), params),
-        "buy_pressure": buy_pressure.compute(x.get("buy_vol_10m"), x.get("sell_vol_10m"), x.get("buys_10m"),
-                                             x.get("sells_10m"), x.get("unique_buyers_10m"), params),
-        "early_structure": early_structure.compute(x.get("sniper"), x.get("dev_buy_sol"), x.get("bundle"), params),
-        "holder_spread": holder_spread.compute(x.get("top_10_pct"), x.get("top_1_pct"), params),
-        "narrative_match": narrative.compute(x.get("narrative") or [], params),
+        "whale_signal": whale,
+        "buy_pressure": pressure,
+        "early_structure": structure,
+        "holder_spread": holders,
+        "narrative_match": narrative_value,
         "momentum": momentum.compute(x.get("holders_now"), x.get("holders_10m_ago"), x.get("price_change_5m_pct"),
                                      params, growth=x.get("holder_growth_proxy")),
         "liquidity": liquidity.compute(x.get("liquidity_usd"), params),
-        "callout_signal": callout_rule.compute(x.get("unique_callers"), params),
+        "callout_signal": callout,
     }
 
 
+def components_available(values: dict) -> list[str]:
+    return [k for k in RULES if values.get(k) is not None]
+
+
 def total(values: dict, weights: dict) -> float:
-    return round(sum(float(weights.get(k, 0)) * float(values.get(k, 0)) for k in RULES), 2)
+    """Renormalize over components that have data. A missing value is not a zero."""
+    num = 0.0
+    den = 0.0
+    for key in RULES:
+        value = values.get(key, 0)
+        if value is None:
+            continue
+        weight = float(weights.get(key, 0) or 0)
+        num += weight * float(value)
+        den += weight
+    if den <= 0:
+        return 0.0
+    return round(num / den * 100, 2)
 
 
 def decide(passed: bool, score: float, threshold: float, high: float, band_enabled: bool = True) -> str:
@@ -62,11 +95,24 @@ def score_coin(x: dict, weights: dict, params: dict, gates_cfg: dict, threshold=
                 if vals.get(key) is not None:
                     vals[key] = min(1.0, float(vals[key]) + bonus)
         s = total(vals, weights)
+        bonus_pts = 0
+        clusters = int(x.get("confluence_clusters") or 0)
+        if clusters >= 3:
+            bonus_pts = 8
+        elif clusters >= 2:
+            bonus_pts = 5
+        s = min(100.0, round(s + bonus_pts, 2))
     else:
         vals = {k: None for k in RULES}
         s = 0.0
+        bonus_pts = 0
+    from rugstat.ml.infer import apply_mode
+    mode = x.get("ml_mode") or "shadow"
+    decision = decide(passed, s, threshold, high, band_enabled)
+    decision = apply_mode(mode, decision, passed, x.get("ml_prob"), buy_prob=float(x.get("ml_buy_prob") or 0.55))
     return {"gates_passed": passed, "failed_gate": failed, "gate_detail": detail, "values": vals,
-            "total_score": s, "decision": decide(passed, s, threshold, high, band_enabled)}
+            "total_score": s, "decision": decision, "components_available": components_available(vals),
+            "confluence_points": bonus_pts}
 
 
 class Scorer:
@@ -213,10 +259,18 @@ class Scorer:
                          "age_s": (now - bt) / 1000, "mcap_at_buy": first_buy.get("mcap_at_trade_usd"),
                          "held_frac": 1 - sold / bought if bought else 0})
         x["whale_buys"] = buys
-        # narrative
+        tracked = [r for r in self.st.latest_all("tracked_wallets") if r.get("wallet")]
+        backfilled = [r for r in tracked if r.get("backfilled")]
+        coverage = (len(backfilled) / len(tracked)) if tracked else 0.0
+        x["whale_observed"] = bool(wts) or coverage >= float(self.cfg.get("matching.whale_coverage_min", 0.5))
+        x["tracked_traders"] = len({b["wallet"] for b in buys})
+        x["quality_traders"] = len([b for b in buys if b.get("category") in ("large_whale", "medium_ultra_sniper")])
+        # narrative and callouts count only when this coin actually has that data
         nm = self.st.recent("narrative_matches", now - 3 * 3600_000, mint=mint)
         x["narrative"] = [{"source": n.get("source"), "time_delta_s": n.get("time_delta_s"), "keyword": n.get("keyword")}
                           for n in nm]
+        x["narrative_observed"] = bool(nm)
+        x["callout_observed"] = bool(callouts)
         mcap = x.get("market_cap_usd")
         crossed = coin.get("crossed_10k_utc_ms")
         x["crossed_10k_utc_ms"] = crossed
@@ -242,7 +296,9 @@ class Scorer:
         ctl = self.ctl.all()
         ver, weights, params = self.weights()
         gates_cfg = self.cfg.get("gates", {})
-        threshold, high = float(ctl.get("alert_threshold", 70)), float(ctl.get("high_conviction", 85))
+        live_threshold = float(ctl.get("alert_threshold", 70))
+        threshold = float(ctl.get("paper_buy_threshold", self.cfg.get("paper.buy_threshold", 60)))
+        high = float(ctl.get("high_conviction", 85))
         profiles = {}
         for p in self.st.latest_all("whale_profiles"):
             if p["wallet"] not in profiles or p["as_of_date"] > profiles[p["wallet"]]["as_of_date"]:
@@ -259,6 +315,9 @@ class Scorer:
             if x is None:
                 continue
             self.stats["evaluated"] += 1
+            x["ml_mode"] = self.cfg.get("ml.mode", "shadow")
+            x["ml_buy_prob"] = self.cfg.get("ml.buy_prob", 0.55)
+            x["live_threshold"] = live_threshold
             res = score_coin(x, weights, params, gates_cfg, threshold, high, x["band_enabled"])
             if self.should_write(coin["mint"], res, now):
                 self.write(coin, x, res, ver, now)
@@ -289,6 +348,11 @@ class Scorer:
             inputs["band_filter"] = f"band {x['mcap_band']} disabled by band_stats"
         inputs["cooldown"] = cooldown
         v = res["values"]
+        inputs["components_available"] = res.get("components_available")
+        inputs["rule_values"] = dict(v)
+        inputs["confluence_clusters"] = x.get("confluence_clusters") or 0
+        inputs["live_threshold"] = x.get("live_threshold", 70)
+        inputs["paper_buy_threshold"] = float(self.ctl.get("paper_buy_threshold", self.cfg.get("paper.buy_threshold", 60)))
         row = {"id": sid, "mint": mint, "eval_tier": coin.get("eval_tier") or 0, "gates_passed": res["gates_passed"],
                "failed_gate": res["failed_gate"], "gate_detail": res["gate_detail"],
                "whale_signal": v["whale_signal"], "buy_pressure": v["buy_pressure"],

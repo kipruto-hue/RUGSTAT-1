@@ -250,6 +250,29 @@ def table(name: str) -> Table:
     return T[name]
 
 
+_t("wallet_coin_positions", [
+    ("position_id", "text not null"), ("wallet", "text not null"), ("mint", "text not null"), ("round_no", "int"),
+    ("first_buy_ms", "bigint"), ("first_buy_sig", "text"), ("entry_mcap_usd", "numeric"),
+    ("buy_sol_total", "numeric"), ("sell_sol_total", "numeric"), ("buys_n", "int"), ("sells_n", "int"),
+    ("hold_secs", "int"), ("realized_pnl_sol", "numeric"), ("net_multiple", "numeric"),
+    ("status", "text"), ("confidence", "text"), ("flags", "text"),
+], key=["position_id"], keyed=True, indexes=[["wallet"], ["mint"]])
+
+_t("confluence_events", [
+    ("mint", "text not null"), ("window_start_ms", "bigint not null"), ("wallets", "jsonb"),
+    ("clusters_n", "int"), ("mcap_usd", "numeric"), ("acted", "boolean"), ("paper_trade_id", "text"),
+], key=["mint", "window_start_ms"], keyed=True)
+
+_t("wallet_reference", [
+    ("wallet", "text not null"), ("source", "text not null"), ("window", "text not null"),
+    ("profit_usd", "numeric"), ("win_rate", "numeric"), ("trades", "numeric"),
+    ("collected_date", "text"), ("label", "text"),
+], key=["wallet", "source", "window"], keyed=True)
+
+_t("ingest_watermarks", [
+    ("wallet", "text not null"), ("last_sig", "text"), ("history_cursor", "text"), ("oldest_reached_ms", "bigint"),
+], key=["wallet"], keyed=True)
+
 # ------------------------------------------------------------- DDL generation
 def _pg_type(t: str) -> str:
     return t

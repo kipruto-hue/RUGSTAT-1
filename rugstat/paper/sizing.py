@@ -41,14 +41,23 @@ def _quality_trader(trader: dict) -> bool:
 def conviction_size(*, score: float, equity_usd: float, sol_usd: float | None, liquidity_usd: float | None,
                     open_exposure_usd: float, traders: list[dict] | None, rule_values: dict | None,
                     holding_above_10k: bool, max_single_pct: float = 15, max_total_pct: float = 50,
-                    max_liquidity_pct: float = 2) -> dict:
+                    max_liquidity_pct: float = 2, confluence_mult: float = 1.0, chase_mult: float = 1.0) -> dict:
     """Return the SOL size and every factor. size_sol is 0 when a price or room is missing."""
     rules = rule_values or {}
     base, band = score_base_pct(score)
     traders = list(traders or [])
-    quality = [t for t in traders if _quality_trader(t)]
-    other = len(traders) - len(quality)
-    trader_factor = min(1.25, 1.0 + 0.05 * len(quality) + 0.02 * max(other, 0))
+    from rugstat.matching.tiers import trader_factor as tier_factor
+    if any(t.get("tier") for t in traders):
+        tiered = tier_factor(traders)
+        trader_factor = tiered["factor"]
+        trader_uncapped = tiered["uncapped"]
+        quality = [t for t in traders if t.get("tier") in ("A", "B")]
+        other = len(traders) - len(quality)
+    else:
+        quality = [t for t in traders if _quality_trader(t)]
+        other = len(traders) - len(quality)
+        trader_uncapped = 1.0 + 0.05 * len(quality) + 0.02 * max(other, 0)
+        trader_factor = min(1.25, trader_uncapped)
     tenk_factor = 1.08 if holding_above_10k else 1.0
     pressure = rules.get("buy_pressure")
     if pressure is None:
@@ -69,6 +78,7 @@ def conviction_size(*, score: float, equity_usd: float, sol_usd: float | None, l
     else:
         liq_factor = 1.0
     raw = base * trader_factor * tenk_factor * pressure_factor * rug_factor * liq_factor
+    raw *= float(confluence_mult or 1) * float(chase_mult or 1)
     single_cap = float(max_single_pct) / 100
     pct = min(raw, single_cap)
     equity = max(float(equity_usd or 0), 0)
@@ -100,6 +110,9 @@ def conviction_size(*, score: float, equity_usd: float, sol_usd: float | None, l
         "trader_count": len(traders),
         "quality_traders": len(quality),
         "trader_factor": round(trader_factor, 4),
+        "trader_factor_uncapped": round(trader_uncapped, 4),
+        "confluence_mult": float(confluence_mult or 1),
+        "chase_mult": float(chase_mult or 1),
         "above_10k": bool(holding_above_10k),
         "above_10k_factor": tenk_factor,
         "buy_pressure": None if pressure is None else round(float(pressure), 4),

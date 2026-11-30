@@ -1,4 +1,4 @@
-# RUGSTAT v1.0.3.1
+# RUGSTAT v1.0.4
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
 (hard gates + 7 weighted rules), paper-trades the good ones with realistic fees/slippage, manages exits, grades outcomes,
@@ -42,7 +42,10 @@ python -m rugstat backfill-wallets --days 30
 python -m rugstat backfill-worker     # steady 30-day backfill, resumable, Helius free tier
 python -m rugstat wallet-tracker      # free Helius signature poll + enhanced parse (not the paid account-trade stream)
 python -m rugstat wallets-status      # tracked count, trades, whether the poller heartbeat is fresh
-python -m rugstat run-all             # collector, tracker, backfill worker, dashboard, and the rest
+python -m rugstat verify-helius       # Parsed Events probe; falls back to Enhanced if the free tier lacks it
+python -m rugstat ml-status           # current LightGBM model, metrics, top features
+python -m rugstat ml-train            # train when at least 500 labeled scores exist
+python -m rugstat run-all             # collector, tracker, backfill, nightly ml, dashboard, and the rest
 ```
 
 Open **http://127.0.0.1:8790** for the dashboard. The port is `dashboard.port` in `config/config.yaml` (default 8790). `RUGSTAT_DASHBOARD_PORT` overrides it. Shortcut script: `.\ops\windows\run.ps1 setup|run|test|status|dashboard`.

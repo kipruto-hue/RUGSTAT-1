@@ -54,6 +54,14 @@
   {% endfor %}
   {% endif %}
 </section>
+<section class="panel pad">
+  <h2 style="padding-left:0">Tracked traders in this coin</h2>
+  {% if not traders %}<p class="faint">No data yet. A tracked buy on this mint shows the wallet, entry time, and size.</p>
+  {% else %}<p><b>{{ traders|length }} tracked</b></p>
+  <table><thead><tr><th>Trader</th><th>Side</th><th>SOL</th></tr></thead><tbody>
+  {% for t in traders %}<tr><td>{{ t.get('label') or '—' }}</td><td>{{ t.get('side') or '—' }}</td><td class="mono">{{ t.get('sol') if t.get('sol') is not none else '—' }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</section>
 <section class="panel">
   <h2>Tracked here {% if traders %}<span class="avs">{% for t in traders %}<span class="av" title="{{ t.label }}">{{ t.label[:1] }}</span>{% endfor %}</span>{% else %}<span class="sub">none yet</span>{% endif %}</h2>
   {% if not whales %}<div class="empty">No buys or sells stored for this coin.</div>
