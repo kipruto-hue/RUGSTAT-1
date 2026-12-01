@@ -329,6 +329,16 @@ class PaperEngine:
             self.stats["skipped"] += 1
             log.info("PAPER SKIP pre_10k %s mcap=%s", a["mint"], mcap)
             return None
+        from rugstat.exits.rules import load_active
+        from rugstat.paper.costs import expected_move_pct, hurdle_pct, move_clears_fees
+        exits = load_active(self.cfg, self.ctl)
+        move = expected_move_pct(payload, price, exits)
+        hurdle = hurdle_pct(self.fees, self.size(), edge=float(self.ctl.get("paper_min_edge_over_fees",
+                             self.cfg.get("paper.min_edge_over_fees", 1.0))))
+        if not move_clears_fees(move, hurdle):
+            self.stats["skipped"] += 1
+            log.info("PAPER SKIP fees %s move=%.2f hurdle=%.2f", a["mint"], move, hurdle)
+            return None
         size, sizing = self._entry_size(payload, price, sol_usd)
         if not size or size <= 0:
             self.stats["skipped"] += 1
@@ -346,13 +356,16 @@ class PaperEngine:
                 log.info("PAPER REFUSED %s %s", a["mint"], reason)
                 return None
             self.account().debit(size * sol_usd)
+        if isinstance(sizing, dict):
+            sizing["expected_move_pct"] = move
+            sizing["fee_hurdle_pct"] = round(hurdle, 3)
         base["size_sol"] = size
         base["sizing"] = sizing
         log.info("PAPER SIZE %s %s", a["mint"], sizing)
         fill = F.buy(size, price["price_sol"], self.fees, v_sol=price.get("v_sol"), v_tokens=price.get("v_tokens"),
                      graduated=price["graduated"], mcap_usd=price.get("mcap_usd"))
         window = self.exit_window_s(mkt.get("mcap_band"))
-        ex = self.cfg.get("exits", {})
+        ex = exits
         plan = {"tokens": fill.tokens, "entry_spot": fill.spot_price_sol, "tp_pct": ex.get("take_profit_pct", 100),
                 "sl_pct": ex.get("stop_loss_pct", -35), "trail_pct": ex.get("trail_drop_pct", 25),
                 "window_s": window, "tp_done": False, "realized_sol": 0.0, "realized_fees": fill.fees_sol,
@@ -391,9 +404,22 @@ class PaperEngine:
         size = float(t.get("size_sol") or 0)
         entry_spot = float(plan.get("entry_spot") or t.get("entry_price_sol") or 0)
         if price and entry_spot:
-            row["peak_pct"] = max(float(t.get("peak_pct") or 0), (price["price_sol"] / entry_spot - 1) * 100)
+            move = (price["price_sol"] / entry_spot - 1) * 100
+            row["peak_pct"] = max(float(t.get("peak_pct") or 0), move)
+            plan["mfe_pct"] = max(float(plan.get("mfe_pct") or 0), move)
+            plan["mae_pct"] = min(float(plan.get("mae_pct") or 0), move)
         if plan["tokens_left"] <= 1e-12:
             pnl = plan["realized_sol"] - size
+            from rugstat.paper.costs import fee_breakdown
+            from rugstat.paper.fees import fixed_fee
+            hold = int(((price["ts"] if price else now) - (t.get("entry_utc_ms") or now)) / 1000)
+            row["fee_breakdown"] = fee_breakdown(
+                size_sol=size, entry_fees=float(t.get("entry_fees_sol") or 0),
+                exit_fees=float(plan["realized_fees"] - (t.get("entry_fees_sol") or 0)),
+                entry_slip_pct=float(t.get("entry_slippage_pct") or 0),
+                exit_slip_pct=float(fill.slippage_pct or 0),
+                net_sol=pnl, hold_s=hold, exit_reason=reason, priority_sol=fixed_fee(self.fees),
+            )
             row.update(status="closed", remaining_frac=0.0, exit_utc_ms=price["ts"] if price else now,
                        exit_price_sol=fill.avg_price_sol, exit_mcap_usd=(price or {}).get("mcap_usd"),
                        exit_slippage_pct=fill.slippage_pct, exit_fees_sol=plan["realized_fees"] - (t.get("entry_fees_sol") or 0),

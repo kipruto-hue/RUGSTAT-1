@@ -128,6 +128,48 @@ def main(argv=None) -> int:
             j = json.loads(f.read_text(encoding="utf-8"))
             print(f"  [{f.stem}] {int((now_ms() - j.get('ts', 0)) / 1000)} s ago")
         return 0
+    if a.command == "analyze-holds":
+        from rugstat.analysis.holds import analyze, write_proposal
+        from rugstat.common.config import load_config
+        from rugstat.exits.rules import load_active
+        from rugstat.matching.positions import build_positions
+        from rugstat.storage.base import open_storage
+
+        cfg = load_config()
+        st = open_storage("reader")
+        positions = build_positions(st.latest_all("whale_trades"))
+        report = analyze(positions, st.latest_all("paper_trades"), load_active(cfg))
+        path = cfg.data_dir / "status" / "exit_proposal.json"
+        write_proposal(path, report)
+        trader = report["trader"]
+        print(f"winners={trader['n']} median_hold_s={trader['median_hold_s']} median_multiple={trader['median_multiple']}")
+        print(f"paper_n={report['paper']['n']} median_hold_s={report['paper']['median_hold_s']} reasons={report['paper']['exit_reasons']}")
+        print(f"proposed take_profit_pct={report['proposed'].get('take_profit_pct')} window_s={report['proposed'].get('default_window_s')}")
+        print("not applied. Approve it on the Paper page. exits_auto_apply is false.")
+        return 0
+    if a.command == "gate-audit":
+        from rugstat.analysis.gates import audit
+        from rugstat.common.config import load_config
+        from rugstat.storage.base import open_storage
+
+        cfg = load_config()
+        st = open_storage("reader")
+        scores = [s for s in st.latest_all("scores") if not s.get("gates_passed")]
+        prices = {}
+        rugged = set()
+        for score in scores:
+            mint = score.get("mint")
+            t0 = int(score.get("ts_utc_ms") or 0)
+            path = [float(s["price_sol"]) for s in st.recent("snapshots", t0, mint=mint) if s.get("price_sol")]
+            prices[score.get("id")] = path
+        for sig in st.latest_all("exit_signals"):
+            if str(sig.get("reason") or "").startswith("rug"):
+                rugged.add(sig.get("mint"))
+        report = audit(scores, prices, rugged)
+        print(f"rejected={report['rejected']} loosened={report['loosened']}")
+        for gate, bucket in sorted(report["gates"].items()):
+            print(f"{gate} n={bucket['n']} plus_100={bucket['plus_100']} rugged={bucket['rugged']} unknown={bucket['unknown']}")
+        return 0
     if a.command == "verify-helius":
         from rugstat.common.config import load_config
         from rugstat.matching.parsed import interpret_probe, write_capabilities

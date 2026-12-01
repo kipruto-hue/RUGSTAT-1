@@ -5,6 +5,14 @@
     <button class="btn" type="submit">Reset paper account</button>
   </form>
 </div>
+{% if proposal %}
+<section class="panel pad">
+  <h2 style="padding-left:0">Proposed exits</h2>
+  <p class="muted">From analyze-holds. Not applied. exits stay on the YAML until you approve.</p>
+  <pre class="mono">{{ proposal.get('proposed') }}</pre>
+  <form method="post" action="/exits/approve"><button class="btn" type="submit">Approve exit proposal</button></form>
+</section>
+{% endif %}
 <section class="panel pad">
   <h2 style="padding-left:0">Risk</h2>
   <p>{{ risk.conviction }}</p>

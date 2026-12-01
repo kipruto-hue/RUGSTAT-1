@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Alerts{% endblock %}{% block body %}
+<div class="page-head"><h1>Alerts</h1><p>Local events, plus feed/alerts.jsonl on the private feed branch when that file is present.</p></div>
+{% if not events %}
+<div class="empty"><b>No alerts yet</b>Scores, exits, and paper buys show up here. An outside job can append JSONL on the feed branch.</div>
+{% else %}
+<section class="panel">
+{% for e in events %}
+  <article class="pad" style="border-bottom:1px solid #222">
+    <div class="row"><b>{{ e.get('title') or 'Alert' }}</b><span class="faint">{% if e.get('ts') %}<span data-ms="{{ e.get('ts') }}"></span>{% else %}no data yet{% endif %}</span></div>
+    <p class="muted">{{ e.get('source') or 'rugstat' }}{% if e.get('mint') %} · <a href="/coin/{{ e.get('mint') }}">{{ e.get('mint')[:4] }}…</a>{% endif %}</p>
+    {% if e.get('body') %}<p>{{ e.get('body') }}</p>{% endif %}
+  </article>
+{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

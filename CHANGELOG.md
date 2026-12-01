@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.5
+
+- Paper entries record a fee split (gross, swap fee, priority fee, slippage estimate, net, hold, exit reason) and skip when the expected move cannot clear round-trip costs.
+- `python -m rugstat analyze-holds` writes a proposed exit config and does not apply it. Approve it on the Paper page.
+- Exits can sell part at the take-profit and trail the rest, fail fast when buy pressure dies, and skip the timer while price is still trending. A confluence buy's traders selling is an exit.
+- `python -m rugstat gate-audit` counts later +100% and rugged outcomes for each rejecting gate. It does not change gates.
+- Shadow mode still does not trade the model. Assist and primary blend the model probability into size inside the existing caps.
+- `/feed` lists local alerts and, when present, `feed/alerts.jsonl` from the private `feed` branch. Schema is in `docs/feed.md`.
+
 ## 1.0.4
 
 - Wallet matching: position builder, confluence (2+ quality clusters within 10 minutes on a $10K+ coin), trader-factor cap stays ×1.25, 90-day history settings, optional `data/seed/pumpfun_leaderboard.csv`.

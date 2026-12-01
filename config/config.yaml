@@ -79,6 +79,7 @@ paper:
   position_size_sol: 0.14    # manual mode only; conviction is the default
   min_entry_mcap_usd: 10000  # paper entries only at or above this market cap
   buy_threshold: 60          # paper buys while calibrating; live stays at scorer.alert_threshold 70
+  min_edge_over_fees: 1.0    # expected move must clear this multiple of round-trip costs
   sizing_mode: conviction    # conviction | manual | auto
   max_total_exposure_pct: 50 # open paper exposure cannot exceed this share of equity
   max_single_trade_pct: 15   # one conviction trade cannot exceed this share of equity
@@ -134,6 +135,9 @@ ml:
   buy_prob: 0.55
   min_rows: 500
   every_s: 86400
+
+feed:
+  poll_s: 300                # how often /feed re-reads origin/feed:feed/alerts.jsonl
 
 dashboard:
   host: 127.0.0.1

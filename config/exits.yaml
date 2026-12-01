@@ -14,6 +14,12 @@ window_min_s: 120
 window_max_s: 3600
 window_min_n: 30
 check_every_s: 5
+suppress_timer_while_trending: true
+trend_buy_ratio: 0.55
+fail_buy_ratio: 0.35
+fail_min_age_s: 90
+fail_max_pnl_pct: 5
+confluence_exit_sell_frac: 0.5
 rug:
   dev_single_sell_pct: 20
   dev_5m_sell_pct: 30

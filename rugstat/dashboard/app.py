@@ -137,8 +137,10 @@ def create_app(storage=None) -> FastAPI:
         return page(request, "feed.html", active="feed", cards=feed_cards(st))
 
     @app.get("/feed", response_class=HTMLResponse)
-    def feed_alias(request: Request):
-        return feed(request)
+    def alerts(request: Request):
+        from rugstat.feed.load import fetch_remote_text, merged_feed
+        remote = fetch_remote_text(ROOT, token=os.environ.get("GITHUB_TOKEN", ""))
+        return page(request, "alerts.html", active="alerts", events=merged_feed(st, remote))
 
     @app.get("/api/feed")
     def api_feed():
@@ -268,8 +270,16 @@ def create_app(storage=None) -> FastAPI:
         if prices:
             sol = float(sorted(prices, key=lambda r: r.get("ts_utc_ms") or 0)[-1]["sol_usd"])
         equity = (acct or {}).get("equity_usd")
+        proposal = None
+        proposal_path = cfg.data_dir / "status" / "exit_proposal.json"
+        if proposal_path.exists():
+            try:
+                proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+            except ValueError:
+                proposal = None
         return page(request, "paper.html", active="paper", opens=opens, closed=longs[:200], shorts=shorts[:100],
-                    summ=summ, rid=rid, risk=describe(cfg, ctl.all(), sol, equity), runs=_paper_runs())
+                    summ=summ, rid=rid, risk=describe(cfg, ctl.all(), sol, equity), runs=_paper_runs(),
+                    proposal=proposal)
 
     @app.get("/matrix", response_class=HTMLResponse)
     def matrix(request: Request):
@@ -414,6 +424,20 @@ def create_app(storage=None) -> FastAPI:
         ctl.set("paused", False)
         ctl.set("kill_reset_utc_ms", now_ms())   # restart loss counters after a kill-switch stop
         return RedirectResponse("/", status_code=303)
+
+    @app.post("/exits/approve")
+    def approve_exits():
+        path = cfg.data_dir / "status" / "exit_proposal.json"
+        if not path.exists():
+            return HTMLResponse("no exit proposal to approve", status_code=400)
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return HTMLResponse("proposal file is not valid JSON", status_code=400)
+        proposed = report.get("proposed") or {}
+        ctl.set("exits_approved", proposed)
+        ctl.set("exits_use_approved", True)
+        return RedirectResponse("/paper", status_code=303)
 
     @app.post("/paper/reset-account")
     def reset_paper_account(confirm: str = Form("")):

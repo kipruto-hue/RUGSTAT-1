@@ -120,7 +120,7 @@ _PAPER_COLS = [
     ("peak_pct", "numeric"), ("hold_time_s", "int"),
     ("score_at_entry", "numeric"), ("all_rule_values", "jsonb"), ("weights_version", "text"),
     ("mcap_band", "text"), ("exit_reason", "text"), ("exit_plan", "jsonb"), ("trigger_wallets", "jsonb"),
-    ("sizing", "jsonb"),
+    ("sizing", "jsonb"), ("fee_breakdown", "jsonb"),
 ]
 _t("paper_trades", list(_PAPER_COLS), key=["id"], keyed=True, indexes=[["status", "entry_utc_ms"]])
 _t("live_trades", list(_PAPER_COLS) + [

@@ -1,4 +1,4 @@
-# RUGSTAT v1.0.4
+# RUGSTAT v1.0.5
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
 (hard gates + 7 weighted rules), paper-trades the good ones with realistic fees/slippage, manages exits, grades outcomes,
@@ -45,6 +45,8 @@ python -m rugstat wallets-status      # tracked count, trades, whether the polle
 python -m rugstat verify-helius       # Parsed Events probe; falls back to Enhanced if the free tier lacks it
 python -m rugstat ml-status           # current LightGBM model, metrics, top features
 python -m rugstat ml-train            # train when at least 500 labeled scores exist
+python -m rugstat analyze-holds       # propose exit settings; does not apply them
+python -m rugstat gate-audit          # later outcomes of coins each gate rejected
 python -m rugstat run-all             # collector, tracker, backfill, nightly ml, dashboard, and the rest
 ```
 

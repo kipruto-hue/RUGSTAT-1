@@ -91,6 +91,8 @@ class ExitManager:
 
     def run_once(self, now: int | None = None) -> None:
         now = now or now_ms()
+        from rugstat.common.control import Controls
+        self.ex = R.load_active(self.cfg, Controls(self.st, ttl_s=0))
         rug_cfg = self.ex.get("rug", {})
         open_long = [dict(t, _kind="paper") for t in self.st.latest_all("paper_trades")
                      if t.get("status") == "open" and t.get("side") == "long"]
@@ -111,9 +113,11 @@ class ExitManager:
             mk["rug"] = R.rug_detect(ri, rug_cfg)
             peak = max([p for p in mk["prices_30s"] if p] + [plan.get("entry_spot") or 0])
             entry_peak = max((s["price_sol"] for s in mk["snaps"] if s["ts_utc_ms"] >= since), default=peak)
+            sold = self.trigger_sold_frac(t, since)
             pos = {"entry_spot": plan.get("entry_spot") or t.get("entry_price_sol"), "entry_ms": since,
                    "tp_done": plan.get("tp_done"), "peak_price": entry_peak, "window_s": plan.get("window_s", 1200),
-                   "trigger_wallet_sold_frac": self.trigger_sold_frac(t, since)}
+                   "trigger_wallet_sold_frac": sold,
+                   "confluence_sold_frac": sold if (t.get("sizing") or {}).get("confluence_mult", 1) > 1 else 0}
             res = R.evaluate(pos, mk, self.ex)
             if res:
                 reason, frac = res
