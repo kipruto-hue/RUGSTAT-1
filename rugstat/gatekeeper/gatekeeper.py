@@ -28,6 +28,19 @@ def live_lock(ctl: dict, gate: dict | None, now: int, cfg=None) -> tuple[bool, l
         why.append("paper gates not passed")
     if not gate or (gate.get("paper_trades_n") or 0) < min_n:
         why.append(f"fewer than {min_n} paper trades")
+    progress = ((gate or {}).get("detail") or {}).get("progress") or {}
+    min_closed = int(cfg.get("live.min_closed_trades", 50))
+    min_wr = float(cfg.get("live.min_win_rate", 0.55))
+    closed_n = int(progress.get("n") or 0)
+    win_rate = progress.get("win_rate")
+    net = progress.get("net_pnl_sol")
+    if closed_n < min_closed:
+        why.append(f"fewer than {min_closed} closed longs for the win-rate gate ({closed_n})")
+    elif win_rate is None or float(win_rate) < min_wr:
+        shown = "n/a" if win_rate is None else f"{float(win_rate) * 100:.1f}%"
+        why.append(f"win rate {shown} is below {min_wr * 100:.0f}%")
+    if net is None or float(net) <= 0:
+        why.append("net P&L after fees is not positive")
     if not ctl.get("live_enabled"):
         why.append("live_enabled is false")
     conf = int(ctl.get("live_confirmed_utc_ms") or 0)

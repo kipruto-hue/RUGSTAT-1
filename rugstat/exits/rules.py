@@ -68,11 +68,29 @@ def evaluate(pos: dict, m: dict, ex: dict) -> tuple[str, float] | None:
             return ("momentum_fade", 1.0)
     if peak_pct >= ex.get("giveback_arm_pct", 30) and price <= peak * (1 - ex.get("giveback_pct", 20) / 100):
         return ("momentum_fade", 1.0)
-    if m["now"] - pos["entry_ms"] >= pos.get("window_s", 1200) * 1000:
-        if ex.get("suppress_timer_while_trending", True) and _trending(m, entry, ex):
+    age_ms = m["now"] - pos["entry_ms"]
+    limit_ms = pos.get("window_s", ex.get("max_hold_s", 86400)) * 1000
+    extended_ms = ex.get("extended_max_hold_s", 345600) * 1000
+    if age_ms >= extended_ms:
+        return ("time_window", 1.0)
+    if age_ms >= limit_ms:
+        if _can_extend(m, pos, ex, entry) or (ex.get("suppress_timer_while_trending", True) and _trending(m, entry, ex)):
             return None
         return ("time_window", 1.0)
     return None
+
+
+def _can_extend(m: dict, pos: dict, ex: dict, entry: float) -> bool:
+    """Past the normal max hold, only a coin that is still trending hard may stay open. The trail stays on."""
+    if not _trending(m, entry, ex):
+        return False
+    ratio = m.get("buy_ratio")
+    if ratio is None or ratio < ex.get("extend_min_buy_ratio", 0.55):
+        return False
+    score = pos.get("score")
+    if score is None or float(score) < ex.get("extend_min_score", 70):
+        return False
+    return True
 
 
 def _trending(m: dict, entry: float, ex: dict) -> bool:

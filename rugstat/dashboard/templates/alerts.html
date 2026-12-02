@@ -1,5 +1,13 @@
 {% extends "base.html" %}{% block title %}Alerts{% endblock %}{% block body %}
-<div class="page-head"><h1>Alerts</h1><p>Local events, plus feed/alerts.jsonl on the private feed branch when that file is present.</p></div>
+<div class="page-head"><h1>Alerts</h1><p>Entries and exits include a plain-English why. Rejections stay behind the filter.</p></div>
+<form class="filters" method="get" action="/feed">
+  <select name="kind">
+    <option value="events" {{ 'selected' if kind != 'rejected' and kind != 'all' }}>Events</option>
+    <option value="rejected" {{ 'selected' if kind == 'rejected' }}>Rejected</option>
+    <option value="all" {{ 'selected' if kind == 'all' }}>All</option>
+  </select>
+  <button class="btn" type="submit">Filter</button>
+</form>
 {% if not events %}
 <div class="empty"><b>No alerts yet</b>Scores, exits, and paper buys show up here. An outside job can append JSONL on the feed branch.</div>
 {% else %}

@@ -10,6 +10,10 @@ fade_buy_ratio: 0.45
 giveback_arm_pct: 30
 giveback_pct: 20
 default_window_s: 1200
+max_hold_s: 86400
+extended_max_hold_s: 345600
+extend_min_score: 70
+extend_min_buy_ratio: 0.55
 window_min_s: 120
 window_max_s: 3600
 window_min_n: 30

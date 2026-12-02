@@ -4,6 +4,9 @@
   <p>{% if ok %}<b class="lime">all locks pass</b>{% else %}<b class="red">LOCKED</b>{% endif %}</p>
   {% if why %}<ul>{% for w in why %}<li class="red">{{ w }}</li>{% endfor %}</ul>{% endif %}
   <p>Paper gates: {{ 'passed' if gate and gate.all_passed else 'not passed' }} · {{ gate.paper_trades_n if gate else 0 }} trades</p>
+  <p>Win rate {% if progress.win_rate is not none %}{{ '%.1f'|format(progress.win_rate * 100) }}%{% else %}no data yet{% endif %}
+    / {{ '%.0f'|format(need_wr * 100) }}% · net after fees {{ '%+.4f'|format(progress.net_pnl_sol) }} SOL
+    · {{ progress.n }} / {{ need_n }} closed longs</p>
   <form method="post" action="/live/enable"><input type="hidden" name="enabled" value="{{ 'false' if ctl.live_enabled else 'true' }}"><button class="btn" type="submit">{{ 'Disable' if ctl.live_enabled else 'Enable' }}</button></form>
   <form method="post" action="/live/confirm" style="margin-top:8px">Phrase <code>{{ phrase }}</code> <input name="phrase" size="28"> <button class="btn" type="submit">Confirm</button></form>
   <form method="post" action="/live/size" style="margin-top:8px">Size SOL <input name="value" value="{{ ctl.live_size_sol }}" style="width:80px"> <button class="btn" type="submit">save</button> max {{ [ctl.live_max_size_sol, hard_max]|min }}</form>

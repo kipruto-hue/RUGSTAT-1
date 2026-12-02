@@ -73,13 +73,22 @@ scorer:
   cooldown_s: 3600
   callout_window_s: 1800     # unique callers in this window; the callout rule weight stays 0
 
+entry:
+  min_mcap_usd: 10000          # hard floor; a higher score cannot override it
+  min_price_change_5m_pct: 0   # 5m change must be strictly above this
+  min_buy_ratio: 0.55
+  volume_windows: 2            # volume must rise across this many snapshots
+
 paper:
   starting_balance_usd: 1000 # fresh run size; auto-refill and Reset paper account use this
   bankroll_sol: 1.4
   position_size_sol: 0.14    # manual mode only; conviction is the default
   min_entry_mcap_usd: 10000  # paper entries only at or above this market cap
   buy_threshold: 60          # paper buys while calibrating; live stays at scorer.alert_threshold 70
-  min_edge_over_fees: 1.0    # expected move must clear this multiple of round-trip costs
+  min_edge_over_fees: 2.0    # expected move must be at least twice round-trip costs
+  max_entries_per_hour: 4      # rolling 60-minute cap on long entries
+  min_notional_sol: 0.05       # skip sizes so small that fees dominate
+  max_fee_share_pct: 8         # skip when round-trip fees are a larger share of size than this
   sizing_mode: conviction    # conviction | manual | auto
   max_total_exposure_pct: 50 # open paper exposure cannot exceed this share of equity
   max_single_trade_pct: 15   # one conviction trade cannot exceed this share of equity
@@ -99,6 +108,8 @@ live:                        # P7 Rust trader - HARD-LOCKED (see README "Live tr
   confirm_valid_h: 24        # dashboard confirmation expires after 24 h
   # keypair: env RUGSTAT_KEYPAIR_PATH -> a local file OUTSIDE the repo (never committed)
   dry_run: true              # simulateTransaction only, until you set false
+  min_win_rate: 0.55         # extra lock: closed long trades
+  min_closed_trades: 50      # and net P&L after fees must be positive
 
 grader:
   every_s: 900

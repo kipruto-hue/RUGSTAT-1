@@ -62,14 +62,25 @@ def local_events(storage, *, limit: int = 80) -> list[dict]:
         if trade.get("side") != "long":
             continue
         title = "Paper buy" if trade.get("status") == "open" else f"Paper exit {trade.get('exit_reason') or ''}"
+        why = trade.get("why") or (trade.get("fee_breakdown") or {}).get("why") or (trade.get("sizing") or {}).get("why") or ""
         events.append({
             "ts": int(trade.get("exit_utc_ms") or trade.get("entry_utc_ms") or trade.get("ts_utc_ms") or 0),
             "source": "rugstat",
             "title": title.strip(),
-            "body": "",
+            "body": why,
             "links": [],
             "tickers": [],
             "mint": trade.get("mint"),
+        })
+    for rej in storage.latest_all("entry_rejections")[-limit:]:
+        events.append({
+            "ts": int(rej.get("ts_utc_ms") or 0),
+            "source": "rejected",
+            "title": f"Rejected {rej.get('reason') or ''}".strip(),
+            "body": rej.get("why") or "",
+            "links": [],
+            "tickers": [],
+            "mint": rej.get("mint"),
         })
     return events
 

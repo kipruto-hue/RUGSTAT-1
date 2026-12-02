@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6
+
+- Hard entry filters: market cap below $10,000 is rejected with no score override. Entries also need a positive 5-minute change, buy ratio at least 0.55, and rising volume. Long entries are capped at 4 per rolling hour.
+- Expected move must be at least 2× round-trip costs. Sizes where fees are a large share of the position are skipped. Closed trades keep the net-of-fee split.
+- Normal max hold is 24 hours. A coin that keeps trending, with buy ratio and score still high, can be held up to 4 days while the trailing stop stays on. The old 20-minute timer is no longer what closes new paper trades.
+- Every entry, exit, and rejection stores a plain-English why. Rejections show on /feed under the Rejected filter and stay out of the default list.
+- Live trading stays locked unless paper also has at least 50 closed longs, win rate at least 55%, and positive net P&L after fees, on top of the existing gates and the dashboard confirmation. Progress is on the Live page.
+- New `why` column and `entry_rejections` table are additive. Existing rows and wallets are kept. Postgres adds the column with `ADD COLUMN IF NOT EXISTS`.
+
 ## 1.0.5
 
 - Paper entries record a fee split (gross, swap fee, priority fee, slippage estimate, net, hold, exit reason) and skip when the expected move cannot clear round-trip costs.

@@ -140,7 +140,13 @@ def create_app(storage=None) -> FastAPI:
     def alerts(request: Request):
         from rugstat.feed.load import fetch_remote_text, merged_feed
         remote = fetch_remote_text(ROOT, token=os.environ.get("GITHUB_TOKEN", ""))
-        return page(request, "alerts.html", active="alerts", events=merged_feed(st, remote))
+        kind = request.query_params.get("kind") or "events"
+        events = merged_feed(st, remote)
+        if kind == "rejected":
+            events = [e for e in events if e.get("source") == "rejected"]
+        elif kind != "all":
+            events = [e for e in events if e.get("source") != "rejected"]
+        return page(request, "alerts.html", active="alerts", events=events, kind=kind)
 
     @app.get("/api/feed")
     def api_feed():
@@ -481,7 +487,14 @@ def create_app(storage=None) -> FastAPI:
         from rugstat.gatekeeper.gatekeeper import live_lock
         c = ctl.all()
         ok, why = live_lock(c, gate_latest(), now_ms(), cfg)
+        closed = [t for t in st.latest_all("paper_trades") if t.get("side") == "long" and t.get("status") == "closed"]
+        wins = sum(1 for t in closed if (t.get("pnl_sol_after_fees") or 0) > 0)
+        progress = {"n": len(closed), "wins": wins,
+                    "win_rate": (wins / len(closed)) if closed else None,
+                    "net_pnl_sol": sum(t.get("pnl_sol_after_fees") or 0 for t in closed)}
         return page(request, "live.html", active="live", ctl=c, ok=ok, why=why, gate=gate_latest(),
+                    progress=progress, need_wr=cfg.get("live.min_win_rate", 0.55),
+                    need_n=cfg.get("live.min_closed_trades", 50),
                     phrase=cfg.get("live.confirm_phrase", "I ACCEPT LIVE TRADING RISK"),
                     hard_max=cfg.get("live.max_size_sol", 0.25),
                     trades=list(reversed(st.latest_all("live_trades")))[:100],

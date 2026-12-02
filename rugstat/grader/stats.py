@@ -83,10 +83,13 @@ def gate_status_row(closed: list[dict], cfg_grader: dict, now: int | None = None
     need_n = cfg_grader.get("min_trades_live", 200)
     max_ws = cfg_grader.get("max_worst_streak", 8)
     need_w = cfg_grader.get("min_stable_weeks", 3)
+    wins = sum(1 for t in closed if (t.get("pnl_sol_after_fees") or 0) > 0)
+    win_rate = (wins / n) if n else None
     checks = {"trades": n >= need_n, "net_profitable": net > 0, "worst_streak": ws < max_ws, "weeks": stable >= need_w}
     return {"id": uuid7(), "as_of_utc_ms": now or now_ms(), "paper_trades_n": n, "net_pnl_sol": net,
             "worst_streak": ws, "weeks_stable": stable, "all_passed": all(checks.values()),
             "detail": {"checks": checks, "need": {"trades": need_n, "worst_streak_lt": max_ws, "weeks": need_w},
+                       "progress": {"n": n, "wins": wins, "win_rate": win_rate, "net_pnl_sol": net},
                        "weeks": {k: {"n": len(v), "pnl": sum(v)} for k, v in sorted(weeks.items())}}}
 
 

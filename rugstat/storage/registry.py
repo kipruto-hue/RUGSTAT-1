@@ -120,7 +120,7 @@ _PAPER_COLS = [
     ("peak_pct", "numeric"), ("hold_time_s", "int"),
     ("score_at_entry", "numeric"), ("all_rule_values", "jsonb"), ("weights_version", "text"),
     ("mcap_band", "text"), ("exit_reason", "text"), ("exit_plan", "jsonb"), ("trigger_wallets", "jsonb"),
-    ("sizing", "jsonb"), ("fee_breakdown", "jsonb"),
+    ("sizing", "jsonb"), ("fee_breakdown", "jsonb"), ("why", "text"),
 ]
 _t("paper_trades", list(_PAPER_COLS), key=["id"], keyed=True, indexes=[["status", "entry_utc_ms"]])
 _t("live_trades", list(_PAPER_COLS) + [
@@ -268,6 +268,10 @@ _t("wallet_reference", [
     ("profit_usd", "numeric"), ("win_rate", "numeric"), ("trades", "numeric"),
     ("collected_date", "text"), ("label", "text"),
 ], key=["wallet", "source", "window"], keyed=True)
+
+_t("entry_rejections", [
+    ("id", "uuid not null"), ("mint", "text"), ("reason", "text"), ("why", "text"), ("detail", "jsonb"),
+], key=["id"], indexes=[["mint"], ["reason"]])
 
 _t("ingest_watermarks", [
     ("wallet", "text not null"), ("last_sig", "text"), ("history_cursor", "text"), ("oldest_reached_ms", "bigint"),

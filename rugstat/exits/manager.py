@@ -115,7 +115,9 @@ class ExitManager:
             entry_peak = max((s["price_sol"] for s in mk["snaps"] if s["ts_utc_ms"] >= since), default=peak)
             sold = self.trigger_sold_frac(t, since)
             pos = {"entry_spot": plan.get("entry_spot") or t.get("entry_price_sol"), "entry_ms": since,
-                   "tp_done": plan.get("tp_done"), "peak_price": entry_peak, "window_s": plan.get("window_s", 1200),
+                   "tp_done": plan.get("tp_done"), "peak_price": entry_peak,
+                   "window_s": plan.get("window_s", self.ex.get("max_hold_s", 86400)),
+                   "score": t.get("score_at_entry"),
                    "trigger_wallet_sold_frac": sold,
                    "confluence_sold_frac": sold if (t.get("sizing") or {}).get("confluence_mult", 1) > 1 else 0}
             res = R.evaluate(pos, mk, self.ex)

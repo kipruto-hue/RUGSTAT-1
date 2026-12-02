@@ -43,7 +43,8 @@ def test_no_private_keys_committed():
 def test_live_lock_defaults_locked():
     ok, why = live_lock({"live_size_sol": 0}, None, now_ms())
     assert not ok and any("0 (locked)" in w for w in why)
-    gate = {"all_passed": True, "paper_trades_n": 210}
+    gate = {"all_passed": True, "paper_trades_n": 210,
+            "detail": {"progress": {"n": 210, "win_rate": 0.6, "net_pnl_sol": 1.2}}}
     ctl = {"live_enabled": True, "live_confirmed_utc_ms": now_ms(), "live_size_sol": 0.1, "live_max_size_sol": 0.25}
     assert live_lock(ctl, gate, now_ms())[0]
     assert not live_lock(dict(ctl, live_confirmed_utc_ms=now_ms() - 25 * 3600_000), gate, now_ms())[0]
@@ -58,7 +59,8 @@ def test_gatekeeper_blocks_until_unlocked(make_csv):
     gk = Gatekeeper(storage=make_csv("gatekeeper"))
     a = {"alert_id": uuid7(), "mint": "M", "payload": {"score": 80}}
     assert gk.on_alert(a) is None and not gk.st.latest_all("order_requests")
-    make_csv("grader").append("gate_status", {"id": uuid7(), "all_passed": True, "paper_trades_n": 210})
+    make_csv("grader").append("gate_status", {"id": uuid7(), "all_passed": True, "paper_trades_n": 210,
+                                              "detail": {"progress": {"n": 210, "win_rate": 0.6, "net_pnl_sol": 1.2}}})
     ui = Controls(make_csv("ui"))
     ui.set("live_enabled", True)
     ui.set("live_confirmed_utc_ms", now_ms())

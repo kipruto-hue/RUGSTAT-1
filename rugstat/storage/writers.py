@@ -13,7 +13,7 @@ WRITERS: dict[str, set[str]] = {
     "backfill": {"whale_trades", "tracked_wallets", "budget_usage", "coins",
                  "wallet_coin_positions", "confluence_events", "wallet_reference", "ingest_watermarks"},
     "scorer": {"scores", "alerts"},
-    "paper": {"paper_trades"},
+    "paper": {"paper_trades", "entry_rejections"},
     "exits": {"exit_signals"},
     "grader": {"hold_time_stats", "band_stats", "weights_versions", "gate_status", "score_labels"},
     "gatekeeper": {"order_requests"},
