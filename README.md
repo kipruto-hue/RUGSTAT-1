@@ -1,3 +1,70 @@
+# RUGSTAT – Solana Meme-Coin Research & Paper Trading Terminal
+
+**Public showcase** of a multi-module quant research system built primarily with **Grok Build / Cursor**.
+
+> Core proprietary scoring logic, private wallet pipelines, ML training data, and live execution code remain private for IP reasons. This repository is a transparent overview of the architecture and current capabilities.
+
+---
+
+## What is RUGSTAT?
+
+RUGSTAT is a live paper-trading research terminal focused on Solana meme coins. It continuously:
+
+- Ingests new token launches
+- Scores them with multi-factor weights + ML models
+- Tracks high-performing wallets and reverse-engineers their entry/exit timing
+- Runs gated paper trading with strict safety checks
+- Maintains research layers (Timing Lab, Stats, Weights versioning, etc.)
+
+The long-term goal is to run the entire system as a persistent **Grok Bot** entity for continuous research, paper trading, and (only after hard gates pass) small live size, with optional automated X callouts.
+
+---
+
+## Current Modules (v1.0.6)
+
+| Module              | Description                                      | Status      |
+|---------------------|--------------------------------------------------|-------------|
+| Live Feed           | New launches with score, gates, curve, tracked traders | Live       |
+| Paper P&L           | Paper trading engine with open/closed positions  | Live       |
+| Timing Lab          | Entry/exit timing analysis from real traders     | Live       |
+| Tracked Traders     | Monitoring 300+ wallets with performance metrics | Live       |
+| ML                  | Shadow-mode models + feature importance          | Active     |
+| Weights             | Versioned scoring system (hurdles for trades)    | Active     |
+| Stats               | Hold-time bands, cohort analysis                 | Live       |
+| Live Trading        | Hard-gated (currently locked until criteria met) | Locked     |
+
+---
+
+## Key Design Principles
+
+- **Safety first**: Live trading is locked behind multiple hard gates (paper trade count, win rate, net P&L after fees, explicit confirmation phrase, size limits).
+- **Data-driven**: Continuously collects real trader behavior for better entry/exit models.
+- **Grok-native vision**: Built with Grok tools and intended to run fully on Grok Bot + higher compute for ML and 24/7 operation.
+- **Research over hype**: Current focus is robust paper trading + research infrastructure, not claims of guaranteed alpha.
+
+---
+
+## Screenshots
+
+*(Add 4–6 of your best screenshots here after uploading them)*
+
+---
+
+## Built with
+
+- Grok Build / Cursor (primary development)
+- Local collector + research loops
+- Custom ML shadow models and weight versioning system
+
+---
+
+## Note for reviewers (Grok for Builders)
+
+This project is an active, non-trivial quantitative research system already using Grok tools. The public repo intentionally excludes proprietary logic. Happy to provide a private walkthrough, additional architecture details, or a live demo if useful.
+
+
+
+
 # RUGSTAT v1.0.6
 
 Pump.fun coin evaluation + **paper-first** trading system. It collects new launches from free sources, scores every coin
